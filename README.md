@@ -3,6 +3,7 @@
 Sistema pessoal enxuto para:
 1. Colar uma descrição de vaga e calcular um **score detalhado (0–100)** baseado no seu perfil real.
 2. Gerar um **currículo ATS de 1 página (HTML + PDF)** e uma **Cover Letter** adaptados para aquela vaga, sem inventar nada fora do seu histórico.
+3. Acompanhar o **funil de candidaturas** (*Salva → Aplicada → Testes → Entrevista → Devolutiva Positiva / Negativa*) com índice SQLite local e **exportação para Excel (`.xlsx`) / CSV**.
 
 ## Providers de IA suportados
 
@@ -58,13 +59,15 @@ Cada arquivo em `src/` tem **uma única responsabilidade**:
 | `src/schemas.py` | Define com Pydantic o formato exato das 2 respostas da IA (`AnaliseVaga` e `CurriculoAdaptado`). |
 | `src/profile.py` | Lê seus arquivos base (`curriculo/pt-br.md`, `curriculo/en.md`, `experiencias/detalhes-e-metricas.md`) direto da pasta configurada (veja [`PERFIL-BASE.md`](PERFIL-BASE.md)). |
 | `src/ai.py` | Camada multi-provider de IA: CLIs locais (`agy`, `codex`, `claude`) e APIs diretas (Gemini, OpenAI/compatível e Anthropic) com structured output e progresso ao vivo. |
+| `src/db.py` | Índice SQLite local (`outputs/curriculo-match.db`) sincronizado com `outputs/` para listagem rápida, filtros e funil de candidaturas. |
+| `src/export.py` | Gera planilha Excel (`.xlsx` com aba de candidaturas + resumo do funil) e `.csv` das vagas filtradas. |
 | `src/events.py` | Pub/sub thread-safe para empurrar atualizações em tempo real via Server-Sent Events (`/api/events`). |
 | `src/jobs.py` | Fila leve em segundo plano (`ThreadPoolExecutor`) que permite enviar várias vagas de uma vez e evita rodar duas operações na mesma vaga. |
 | `src/prompts.py` | Sanitização do texto colado, cálculo de cobertura ATS e os 2 prompts do sistema: avaliar a vaga e adaptar o currículo/cover letter sem alucinar. |
 | `src/pdf.py` | Renderiza `templates/resume.html` e `templates/cover_letter.html` e exporta para PDF A4 via Chrome headless (auto-ajusta currículo para modo compacto se passar de 1 página). |
-| `src/storage.py` | Salva e lista análises (com status/progresso em `meta.json`) em `outputs/` sem precisar de banco de dados. |
-| `src/web.py` | App FastAPI com API REST (`/api/runs`, `/api/preferences`, `/api/usage`), SSE (`/api/events`), downloads de PDF e serving do frontend React. |
-| `frontend/` | Interface SPA em **React + Vite + TypeScript + Tailwind CSS** com auto-save e progresso ao vivo via SSE. |
+| `src/storage.py` | Salva e lista análises em `outputs/` com escrita atômica e sincronização automática com SQLite. |
+| `src/web.py` | App FastAPI com API REST (`/api/runs`, `/api/runs/{id}/application`, `/api/applications/export`, `/api/preferences`, `/api/usage`), SSE (`/api/events`), downloads de PDF e serving do frontend React. |
+| `frontend/` | Interface SPA em **React + Vite + TypeScript + Tailwind CSS** com aba **Candidaturas**, auto-save e progresso ao vivo via SSE. |
 
 ## Onde ficam os arquivos gerados
 

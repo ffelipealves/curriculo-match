@@ -23,11 +23,13 @@ Aplicação web local (Python 3.12 + FastAPI + Jinja2) para:
 | `src/profile.py` | Valida e lê em tempo real os 3 arquivos `.md` do perfil base (`PERFIL-BASE.md`). |
 | `src/prompts.py` | Sanitização da vaga, cálculo de cobertura ATS e prompts das etapas 1 e 2 (com regras anti-alucinação). |
 | `src/ai.py` | Camada multi-provider: CLIs locais (`agy`, `codex`, `claude`) e APIs diretas (`gemini_api`, `openai_api`, `anthropic_api`) + cota (`fetch_usage`). |
+| `src/db.py` | Índice SQLite local (`outputs/curriculo-match.db`, nativo `sqlite3` em WAL) para listagem rápida, filtros e funil de candidaturas. |
+| `src/export.py` | Exportação das candidaturas filtradas em Excel (`.xlsx` estilizado com 2 abas via `openpyxl`) e `.csv` (UTF-8 com BOM). |
 | `src/events.py` | Pub/sub leve e thread-safe (`EventHub`) que notifica conexões SSE (`/api/events`) a cada mudança em disco. |
 | `src/jobs.py` | Fila assíncrona em memória (`ThreadPoolExecutor`, 2 workers) com recuperação de runs órfãos. |
 | `src/pdf.py` | Renderização Jinja2 de currículo e cover letter + exportação PDF A4 via Chrome/Chromium headless (`pypdf` confere 1 página e ativa modo `compact`). |
-| `src/storage.py` | Persistência sem banco de dados em `outputs/<run_id>/` usando escrita atômica (`temp` + `os.replace`) e notificação ao `event_hub`. |
-| `src/web.py` | Rotas FastAPI: API REST (`/api/runs`, `/api/runs/{id}`, `/api/preferences`, `/api/usage`, `/api/pick-folder`), SSE (`/api/events`), downloads PDF/HTML e serving do build SPA (`frontend/dist`). |
+| `src/storage.py` | Persistência em `outputs/<run_id>/` (escrita atômica) sincronizada com SQLite (`src/db.py`) + backfill automático e notificação ao `event_hub`. |
+| `src/web.py` | Rotas FastAPI: API REST (`/api/runs`, `/api/runs/{id}/application`, `/api/applications/export`, `/api/preferences`, `/api/usage`, `/api/pick-folder`), SSE (`/api/events`), downloads PDF/HTML e serving do build SPA (`frontend/dist`). |
 | `frontend/` | SPA em **React + Vite + TypeScript + Tailwind CSS** (`src/App.tsx`, `src/api.ts`, `src/components/*`). |
 | `templates/index.html` | Fallback legado SSR (acessível com `?legacy=1` ou caso `frontend/dist` ainda não tenha sido compilado). |
 | `templates/resume.html` | Layout A4 do currículo ATS (suporta modo normal e `compact=True`). |

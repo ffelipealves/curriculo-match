@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Loader2, RefreshCw, Search, Settings } from 'lucide-react';
-import type { PreferencesData, RunSummary, UsageData } from '../types';
+import { Briefcase, Loader2, PlusCircle, RefreshCw, Search, Settings } from 'lucide-react';
+import {
+  APPLICATION_STATUS_META,
+  type PreferencesData,
+  type RunSummary,
+  type UsageData,
+} from '../types';
 
 interface SidebarProps {
   runs: RunSummary[];
   hasBusy: boolean;
+  currentView: 'home' | 'applications' | 'run';
   selectedRunId: string | null;
   prefs: PreferencesData | null;
   usage: UsageData | null;
@@ -12,6 +18,7 @@ interface SidebarProps {
   usageLoading: boolean;
   onSelectRun: (runId: string) => void;
   onNavigateHome: () => void;
+  onNavigateApplications: () => void;
   onOpenSettings: () => void;
   onRefreshUsage: () => void;
 }
@@ -97,6 +104,7 @@ function RunBadge({ run }: { run: RunSummary }) {
 export function Sidebar({
   runs,
   hasBusy,
+  currentView,
   selectedRunId,
   prefs,
   usage,
@@ -104,11 +112,17 @@ export function Sidebar({
   usageLoading,
   onSelectRun,
   onNavigateHome,
+  onNavigateApplications,
   onOpenSettings,
   onRefreshUsage,
 }: SidebarProps) {
   const [search, setSearch] = useState('');
   const [onlyStrong, setOnlyStrong] = useState(false);
+
+  const activeApplicationsCount = useMemo(
+    () => runs.filter((r) => r.application_status !== 'salva').length,
+    [runs]
+  );
 
   const filteredRuns = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -172,6 +186,51 @@ export function Sidebar({
           </span>
         </a>
       </div>
+
+      {/* Navegação principal: Nova Análise vs Candidaturas */}
+      <nav aria-label="Navegação principal" className="grid grid-cols-2 gap-1.5">
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateHome();
+          }}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[0.78rem] font-bold transition ${
+            currentView === 'home'
+              ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs'
+              : 'border-[#dbe3ee] bg-[#f8fafc] text-slate-700 hover:border-[#c5d1e0] hover:bg-slate-100'
+          }`}
+        >
+          <PlusCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Nova Análise</span>
+        </a>
+        <a
+          href="/candidaturas"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateApplications();
+          }}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[0.78rem] font-bold transition ${
+            currentView === 'applications'
+              ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs'
+              : 'border-[#dbe3ee] bg-[#f8fafc] text-slate-700 hover:border-[#c5d1e0] hover:bg-slate-100'
+          }`}
+        >
+          <Briefcase className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Candidaturas</span>
+          {activeApplicationsCount > 0 && (
+            <span
+              className={`tabular rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
+                currentView === 'applications'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#edf3fa] text-[#1e3a5f]'
+              }`}
+            >
+              {activeApplicationsCount}
+            </span>
+          )}
+        </a>
+      </nav>
 
       <div className="flex items-center justify-between gap-2 text-[0.76rem] font-bold text-slate-600">
         <span>
@@ -258,7 +317,16 @@ export function Sidebar({
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[0.74rem] text-slate-500">
                   <span className="truncate font-medium">{item.empresa}</span>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold uppercase tracking-wide text-slate-500">
+                  <span className="inline-flex shrink-0 items-center gap-1 font-semibold uppercase tracking-wide text-slate-500">
+                    {item.application_status !== 'salva' && (
+                      <span
+                        className={`rounded-full border px-1.5 py-0.5 text-[10px] font-bold normal-case tracking-normal ${
+                          APPLICATION_STATUS_META[item.application_status].badgeClass
+                        }`}
+                      >
+                        {APPLICATION_STATUS_META[item.application_status].shortLabel}
+                      </span>
+                    )}
                     {item.has_resume && (
                       <span className="rounded bg-[#edf3fa] px-1.5 py-0.5 text-[10px] font-bold text-[#1e3a5f]">
                         PDF

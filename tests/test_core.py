@@ -1027,3 +1027,99 @@ def test_spa_serving_rest_api_and_sse_events(tmp_path: Path, monkeypatch) -> Non
     assert del_res.status_code == 200
     assert del_res.json()["deleted"] is True
     assert client.get(f"/api/runs/{run_id}").status_code == 404
+
+
+def test_sqlite_indexing_application_tracking_and_excel_csv_export(tmp_path: Path, monkeypatch) -> None:
+    import io
+    from openpyxl import load_workbook
+
+    web_module, test_settings, _ = _setup_web(tmp_path, monkeypatch)
+    client = TestClient(app)
+
+    # Cria 2 vagas e verifica criação automática do banco SQLite em outputs/curriculo-match.db
+    id_high = create_run(LONG_VAGA_A, _sample_analise(nota=88, empresa="Nubank"), test_settings)
+    id_mid = create_run(LONG_VAGA_B, _sample_analise(nota=62, empresa="Banco Beta"), test_settings)
+
+    db_file = test_settings.outputs_dir / "curriculo-match.db"
+    assert db_file.is_file()
+
+    # Rejeita status e URL inválidos
+    assert (
+        client.patch(f"/api/runs/{id_high}/application", json={"application_status": "invalido"}).status_code
+        == 400
+    )
+    assert (
+        client.patch(f"/api/runs/{id_high}/application", json={"application_url": "ftp://errado"}).status_code
+        == 400
+    )
+
+    # Atualiza funil: salva -> aplicada (preenche applied_at) -> entrevista (preserva applied_at)
+    r_applied = client.patch(
+        f"/api/runs/{id_high}/application",
+        json={
+            "application_status": "aplicada",
+            "application_url": "https://example.com/jobs/nubank-123",
+            "application_notes": "Indicação da equipe de plataforma",
+        },
+    )
+    assert r_applied.status_code == 200
+    applied_run = r_applied.json()["run"]
+    assert applied_run["application_status"] == "aplicada"
+    assert applied_run["applied_at"] is not None
+    first_applied_at = applied_run["applied_at"]
+
+    r_interview = client.patch(
+        f"/api/runs/{id_high}/application",
+        json={"application_status": "entrevista"},
+    )
+    assert r_interview.status_code == 200
+    assert r_interview.json()["run"]["application_status"] == "entrevista"
+    assert r_interview.json()["run"]["applied_at"] == first_applied_at
+
+    # Marca a segunda vaga como Devolutiva Negativa
+    r_neg = client.patch(
+        f"/api/runs/{id_mid}/application",
+        json={"application_status": "devolutiva_negativa"},
+    )
+    assert r_neg.status_code == 200
+
+    # Exporta Excel (.xlsx) completo e valida as 2 abas com openpyxl
+    xlsx_res = client.get("/api/applications/export?format=xlsx")
+    assert xlsx_res.status_code == 200
+    assert "spreadsheetml.sheet" in xlsx_res.headers["content-type"]
+    assert "curriculo-match-candidaturas-" in xlsx_res.headers["content-disposition"]
+
+    wb = load_workbook(io.BytesIO(xlsx_res.content))
+    assert wb.sheetnames == ["Candidaturas", "Resumo do Funil"]
+    ws = wb["Candidaturas"]
+    assert ws.max_row == 3  # cabeçalho + 2 vagas
+    empresas = {ws.cell(row=2, column=1).value, ws.cell(row=3, column=1).value}
+    assert empresas == {"Nubank", "Banco Beta"}
+    statuses = {ws.cell(row=2, column=6).value, ws.cell(row=3, column=6).value}
+    assert statuses == {"Entrevista", "Devolutiva Negativa"}
+
+    # Exporta filtrado apenas por status=entrevista e min_score=75
+    filtered_xlsx = client.get("/api/applications/export?status=entrevista&min_score=75&format=xlsx")
+    wb_filtered = load_workbook(io.BytesIO(filtered_xlsx.content))
+    ws_f = wb_filtered["Candidaturas"]
+    assert ws_f.max_row == 2
+    assert ws_f.cell(row=2, column=1).value == "Nubank"
+    assert ws_f.cell(row=2, column=10).value == "https://example.com/jobs/nubank-123"
+    assert ws_f.cell(row=2, column=11).value == "Indicação da equipe de plataforma"
+
+    # Exporta CSV UTF-8 com BOM
+    csv_res = client.get("/api/applications/export?format=csv")
+    assert csv_res.status_code == 200
+    assert csv_res.content.startswith(b"\xef\xbb\xbf")
+    csv_text = csv_res.content.decode("utf-8-sig")
+    assert "Nubank" in csv_text
+    assert "Entrevista" in csv_text
+    assert "Devolutiva Negativa" in csv_text
+
+    # Voltar status para 'salva' limpa applied_at
+    r_reset = client.patch(
+        f"/api/runs/{id_high}/application",
+        json={"application_status": "salva"},
+    )
+    assert r_reset.status_code == 200
+    assert r_reset.json()["run"]["applied_at"] is None

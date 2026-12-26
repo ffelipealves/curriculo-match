@@ -1,4 +1,11 @@
 export type RunStatus = 'queued' | 'analyzing' | 'generating' | 'ready' | 'error';
+export type ApplicationStatus =
+  | 'salva'
+  | 'aplicada'
+  | 'testes'
+  | 'entrevista'
+  | 'devolutiva_positiva'
+  | 'devolutiva_negativa';
 export type EffortLevel = 'low' | 'medium' | 'high';
 export type ProviderId =
   | 'agy'
@@ -8,6 +15,62 @@ export type ProviderId =
   | 'openai_api'
   | 'anthropic_api';
 export type TabId = 'score' | 'gaps' | 'curriculo' | 'cover' | 'vaga';
+
+export const APPLICATION_STATUS_ORDER: ApplicationStatus[] = [
+  'salva',
+  'aplicada',
+  'testes',
+  'entrevista',
+  'devolutiva_positiva',
+  'devolutiva_negativa',
+];
+
+export const APPLICATION_STATUS_META: Record<
+  ApplicationStatus,
+  {
+    label: string;
+    shortLabel: string;
+    badgeClass: string;
+    activeBtnClass: string;
+  }
+> = {
+  salva: {
+    label: 'Salva',
+    shortLabel: 'Salva',
+    badgeClass: 'border-slate-200 bg-slate-100 text-slate-600',
+    activeBtnClass: 'border-slate-500 bg-slate-700 text-white',
+  },
+  aplicada: {
+    label: 'Aplicada',
+    shortLabel: 'Aplicada',
+    badgeClass: 'border-blue-200 bg-blue-50 text-blue-700',
+    activeBtnClass: 'border-blue-600 bg-blue-600 text-white',
+  },
+  testes: {
+    label: 'Testes',
+    shortLabel: 'Testes',
+    badgeClass: 'border-violet-200 bg-violet-50 text-violet-700',
+    activeBtnClass: 'border-violet-600 bg-violet-600 text-white',
+  },
+  entrevista: {
+    label: 'Entrevista',
+    shortLabel: 'Entrevista',
+    badgeClass: 'border-amber-200 bg-amber-50 text-amber-700',
+    activeBtnClass: 'border-amber-600 bg-amber-500 text-white',
+  },
+  devolutiva_positiva: {
+    label: 'Devolutiva Positiva',
+    shortLabel: 'Positiva',
+    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    activeBtnClass: 'border-emerald-600 bg-emerald-600 text-white',
+  },
+  devolutiva_negativa: {
+    label: 'Devolutiva Negativa',
+    shortLabel: 'Negativa',
+    badgeClass: 'border-red-200 bg-red-50 text-red-700',
+    activeBtnClass: 'border-red-600 bg-red-600 text-white',
+  },
+};
 
 export interface RunSummary {
   run_id: string;
@@ -28,6 +91,11 @@ export interface RunSummary {
   veredito: 'forte' | 'medio' | 'fraco' | null;
   has_resume: boolean;
   pdf_pages: number | null;
+  application_status: ApplicationStatus;
+  applied_at: string | null;
+  application_updated_at: string | null;
+  application_url: string;
+  application_notes: string;
 }
 
 export interface CriterioScore {
@@ -121,6 +189,11 @@ export interface RunDetail {
   pdf_pages: number | null;
   exported_pdf_path: string | null;
   exported_cover_pdf_path: string | null;
+  application_status: ApplicationStatus;
+  applied_at: string | null;
+  application_updated_at: string | null;
+  application_url: string;
+  application_notes: string;
 }
 
 export interface StatusPayload {

@@ -7,6 +7,7 @@ import {
   fetchRuns,
   fetchUsage,
 } from './api';
+import { ApplicationsView } from './components/ApplicationsView';
 import { DeleteModal } from './components/DeleteModal';
 import { FolderSetupModal } from './components/FolderSetupModal';
 import { NewAnalysisView } from './components/NewAnalysisView';
@@ -14,6 +15,7 @@ import { RunDetailView } from './components/RunDetailView';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import type {
+  ApplicationStatus,
   PreferencesData,
   RunDetail,
   RunSummary,
@@ -24,14 +26,19 @@ import type {
 
 const VALID_TABS: TabId[] = ['score', 'gaps', 'curriculo', 'cover', 'vaga'];
 
-function parseRouteFromLocation(): { runId: string | null; tab: TabId } {
+type AppView = 'home' | 'applications' | 'run';
+
+function parseRouteFromLocation(): { view: AppView; runId: string | null; tab: TabId } {
   const path = window.location.pathname;
+  if (path === '/candidaturas' || path === '/candidaturas/') {
+    return { view: 'applications', runId: null, tab: 'score' };
+  }
   const match = path.match(/^\/runs\/([^/]+)\/?$/);
   const runId = match ? decodeURIComponent(match[1]) : null;
   const params = new URLSearchParams(window.location.search);
   const rawTab = params.get('tab') as TabId | null;
   const tab: TabId = rawTab && VALID_TABS.includes(rawTab) ? rawTab : 'score';
-  return { runId, tab };
+  return { view: runId ? 'run' : 'home', runId, tab };
 }
 
 export function App() {
@@ -42,6 +49,7 @@ export function App() {
   const [minJobChars, setMinJobChars] = useState(100);
   const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
 
+  const [currentView, setCurrentView] = useState<AppView>(initialRoute.view);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(initialRoute.runId);
   const [activeTab, setActiveTab] = useState<TabId>(initialRoute.tab);
   const [selectedDetail, setSelectedDetail] = useState<RunDetail | null>(null);
@@ -234,6 +242,7 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       const next = parseRouteFromLocation();
+      setCurrentView(next.view);
       setSelectedRunId(next.runId);
       setActiveTab(next.tab);
     };
@@ -242,6 +251,7 @@ export function App() {
   }, []);
 
   function navigateHome() {
+    setCurrentView('home');
     setSelectedRunId(null);
     setActiveTab('score');
     if (window.location.pathname !== '/') {
@@ -249,7 +259,17 @@ export function App() {
     }
   }
 
+  function navigateApplications() {
+    setCurrentView('applications');
+    setSelectedRunId(null);
+    setActiveTab('score');
+    if (window.location.pathname !== '/candidaturas') {
+      window.history.pushState({}, '', '/candidaturas');
+    }
+  }
+
   function navigateToRun(runId: string, tab: TabId = 'score') {
+    setCurrentView('run');
     setSelectedRunId(runId);
     setActiveTab(tab);
     const target =
@@ -259,6 +279,20 @@ export function App() {
     if (window.location.pathname + window.location.search !== target) {
       window.history.pushState({}, '', target);
     }
+  }
+
+  function handleApplicationUpdated(
+    runId: string,
+    nextStatus: ApplicationStatus,
+    appliedAt: string | null
+  ) {
+    setRuns((prev) =>
+      prev.map((r) =>
+        r.run_id === runId
+          ? { ...r, application_status: nextStatus, applied_at: appliedAt }
+          : r
+      )
+    );
   }
 
   function handleTabChange(tab: TabId) {
@@ -321,6 +355,7 @@ export function App() {
         <Sidebar
           runs={runs}
           hasBusy={hasBusy}
+          currentView={currentView}
           selectedRunId={selectedRunId}
           prefs={prefs}
           usage={usage}
@@ -328,12 +363,21 @@ export function App() {
           usageLoading={usageLoading}
           onSelectRun={(id) => navigateToRun(id, 'score')}
           onNavigateHome={navigateHome}
+          onNavigateApplications={navigateApplications}
           onOpenSettings={() => setSettingsOpen(true)}
           onRefreshUsage={() => void loadUsage(true)}
         />
 
         <main id="main-content" className="mx-auto w-full max-w-5xl p-5 sm:p-8">
-          {!selectedRunId ? (
+          {currentView === 'applications' ? (
+            <ApplicationsView
+              runs={runs}
+              onSelectRun={(id) => navigateToRun(id, 'score')}
+              onNavigateHome={navigateHome}
+              onApplicationUpdated={handleApplicationUpdated}
+              onToast={showToast}
+            />
+          ) : !selectedRunId ? (
             <NewAnalysisView
               minJobChars={minJobChars}
               onJobQueued={handleJobQueued}

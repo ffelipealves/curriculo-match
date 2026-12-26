@@ -66,6 +66,9 @@ flowchart LR
 
 ## 4. Contrato de arquivos em disco
 
+### `outputs/curriculo-match.db` (SQLite)
+Índice local (modo WAL) sincronizado automaticamente com todas as pastas de `outputs/` (inclusive backfill de análises anteriores). Guarda metadados de listagem e os campos do funil de candidaturas (`application_status`, `applied_at`, `application_updated_at`, `application_url`, `application_notes`), também espelhados em `meta.json`.
+
 ### `outputs/<run_id>/`
 - `vaga.txt` — texto sanitizado da vaga
 - `meta.json` — estado do job (`queued | analyzing | generating | ready | error`), progresso, timestamps, `pdf_pages` e caminhos exportados
@@ -83,11 +86,13 @@ Armazena `ai_provider`, `score_effort`, `tailor_effort`, `profile_dir`, `pdf_out
 
 | Método e Rota | Função |
 |---|---|
-| `GET /` e `GET /runs/{run_id}` | Serve o build SPA em `frontend/dist/index.html` (ou fallback `templates/index.html` com `?legacy=1`). |
+| `GET /`, `GET /candidaturas` e `GET /runs/{run_id}` | Serve o build SPA em `frontend/dist/index.html` (ou fallback `templates/index.html` com `?legacy=1`). |
 | `GET /assets/{path}` | Serve os bundles JS/CSS compilados pelo Vite (`frontend/dist/assets`). |
 | `GET /api/events` | Stream **Server-Sent Events (SSE)** com atualizações instantâneas de status/progresso (`?once=1` para testes). |
-| `GET /api/runs` / `GET /api/status` | Retorna snapshot JSON de todas as vagas. |
-| `GET /api/runs/{run_id}` | Retorna detalhe completo de uma análise (`analise`, `curriculo`, `ats_coverage`, `vaga_texto`, caminhos PDF). |
+| `GET /api/runs` / `GET /api/status` | Retorna snapshot JSON de todas as vagas (lido do índice SQLite). |
+| `GET /api/runs/{run_id}` | Retorna detalhe completo de uma análise (`analise`, `curriculo`, `ats_coverage`, `vaga_texto`, status de candidatura, caminhos PDF). |
+| `PATCH /api/runs/{run_id}/application` | Atualiza status no funil (`salva`, `aplicada`, `testes`, `entrevista`, `devolutiva_positiva`, `devolutiva_negativa`), link da vaga e anotações. |
+| `GET /api/applications/export` | Exporta candidaturas filtradas (`status`, `q`, `min_score`) em Excel (`format=xlsx`, 2 abas) ou CSV (`format=csv`). |
 | `POST /api/analyze` | Enfileira análise de nova vaga (com deduplicação via `submission_id`). |
 | `POST /api/runs/{run_id}/generate` | Enfileira geração/regeração do currículo + cover letter + PDFs. |
 | `POST /api/runs/{run_id}/retry` | Reenfileira análise após falha. |
@@ -108,6 +113,6 @@ Armazena `ai_provider`, `score_effort`, `tailor_effort`, `profile_dir`, `pdf_out
 - [x] **1. Multi-provider de IA:** suporte a CLIs locais (`agy`, `codex`, `claude`) e APIs diretas (Gemini, OpenAI/compatível, Anthropic) com auto-save nas configurações.
 - [x] **2. Novo Frontend (React + Vite + TypeScript + Tailwind CSS) + SSE:** paridade 100% da interface em SPA modular servido pelo FastAPI + atualizações em tempo real via Server-Sent Events (`/api/events`).
 - [ ] **2b. Editor interativo de currículo lado a lado:** edição direta dos campos do `CurriculoAdaptado` (headline, resumo, skills, bullets) com preview HTML/PDF ao vivo.
-- [ ] **3. Indexação em SQLite + Funil de Candidaturas:** indexar metadados de `outputs/` em SQLite para listagem/busca rápida e acompanhamento de status (*Salva → Aplicada → Entrevista → Oferta*).
+- [x] **3. Indexação em SQLite + Funil de Candidaturas + Exportação Excel:** banco local `outputs/curriculo-match.db` com backfill automático, tags (*Salva*, *Aplicada*, *Testes*, *Entrevista*, *Devolutiva Positiva*, *Devolutiva Negativa*), link/anotações, aba `/candidaturas` e exportação `.xlsx`/`.csv`.
 - [ ] **4. Geração de PDF portável:** avaliar `WeasyPrint` ou `Playwright` como alternativa/fallback ao Chrome headless no `PATH`.
 - [ ] **5. Produtividade & cross-platform:** importação de vaga por URL, editor do perfil base na UI e suporte a Windows no seletor nativo de pastas.

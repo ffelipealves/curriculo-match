@@ -233,4 +233,57 @@ test.describe.serial('Currículo Match — Fluxos básicos E2E', () => {
     await expect(page.getByRole('heading', { name: 'Nova Análise de Vaga' })).toBeVisible();
     await expect(lowFitItem).toHaveCount(0);
   });
+
+  test('6. Funil de candidaturas (tags na vaga, aba Candidaturas e exportação Excel/CSV)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const sidebar = page.getByLabel('Histórico de vagas');
+    const nubankItem = sidebar.locator('a', { hasText: 'Nubank' });
+    await nubankItem.click();
+    await expect(page).toHaveURL(/\/runs\//);
+
+    // Marca a vaga como Aplicada direto no card da vaga
+    const statusGroup = page.getByRole('group', { name: 'Status da candidatura' });
+    await statusGroup.getByRole('button', { name: 'Aplicada' }).click();
+    await expect(statusGroup.getByRole('button', { name: 'Aplicada' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByText(/Aplicada em/)).toBeVisible();
+    await expect(nubankItem).toContainText('Aplicada');
+
+    // Abre Link e anotações e salva
+    await page.getByRole('button', { name: /Link e anotações/ }).click();
+    await page.getByLabel('Link da vaga (opcional)').fill('https://example.com/vagas/nubank');
+    const notesInput = page.getByLabel(/Anotações/);
+    await notesInput.fill('Conversa inicial agendada');
+    await notesInput.blur();
+    await expect(page.getByRole('status')).toContainText('Link e anotações salvos.');
+
+    // Navega para a aba Candidaturas pela sidebar
+    await page.getByRole('link', { name: /Candidaturas/ }).click();
+    await expect(page).toHaveURL(/\/candidaturas$/);
+    await expect(
+      page.getByRole('heading', { name: 'Acompanhamento de Candidaturas' })
+    ).toBeVisible();
+    await expect(page.getByText('Conversa inicial agendada')).toBeVisible();
+
+    // Troca etapa inline na tabela (Aplicada -> Entrevista)
+    const statusSelect = page.getByLabel('Status de Nubank');
+    await statusSelect.selectOption('entrevista');
+    await expect(nubankItem).toContainText('Entrevista');
+
+    // Recarrega /candidaturas diretamente e confirma persistência via SQLite
+    await page.reload();
+    await expect(page.getByLabel('Status de Nubank')).toHaveValue('entrevista');
+
+    // Exporta planilha Excel (.xlsx)
+    const [xlsxDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: 'Exportar Excel (.xlsx)' }).click(),
+    ]);
+    expect(xlsxDownload.suggestedFilename()).toMatch(/^curriculo-match-candidaturas-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  });
 });

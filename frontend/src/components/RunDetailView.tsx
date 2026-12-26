@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   ExternalLink,
   FileText,
+  Link2,
   Loader2,
   RotateCcw,
   Trash2,
@@ -14,9 +17,16 @@ import {
   downloadCoverLetterPdf,
   generateResume,
   retryAnalysis,
+  updateApplication,
   updateJobText,
 } from '../api';
-import type { RunDetail, TabId } from '../types';
+import {
+  APPLICATION_STATUS_META,
+  APPLICATION_STATUS_ORDER,
+  type ApplicationStatus,
+  type RunDetail,
+  type TabId,
+} from '../types';
 
 interface RunDetailViewProps {
   run: RunDetail;
@@ -110,8 +120,30 @@ export function RunDetailView({
 }: RunDetailViewProps) {
   const [submitting, setSubmitting] = useState(false);
   const [exportingCoverPdf, setExportingCoverPdf] = useState(false);
+  const [savingApp, setSavingApp] = useState(false);
   const [jobDraft, setJobDraft] = useState(run.vaga_texto);
   const [coverDraft, setCoverDraft] = useState(run.curriculo?.cover_letter ?? '');
+  const [appUrlDraft, setAppUrlDraft] = useState(run.application_url || '');
+  const [appNotesDraft, setAppNotesDraft] = useState(run.application_notes || '');
+  const [notesOpen, setNotesOpen] = useState(
+    Boolean(run.application_url || run.application_notes)
+  );
+  const savingMetaRef = useRef(false);
+  const pendingMetaRef = useRef(false);
+  const latestMetaRef = useRef({
+    runId: run.run_id,
+    savedUrl: run.application_url || '',
+    savedNotes: run.application_notes || '',
+    urlDraft: appUrlDraft,
+    notesDraft: appNotesDraft,
+  });
+  latestMetaRef.current = {
+    runId: run.run_id,
+    savedUrl: run.application_url || '',
+    savedNotes: run.application_notes || '',
+    urlDraft: appUrlDraft,
+    notesDraft: appNotesDraft,
+  };
 
   useEffect(() => {
     setJobDraft(run.vaga_texto);
@@ -120,6 +152,67 @@ export function RunDetailView({
   useEffect(() => {
     setCoverDraft(run.curriculo?.cover_letter ?? '');
   }, [run.run_id, run.curriculo?.cover_letter]);
+
+  useEffect(() => {
+    const activeId = document.activeElement?.id || '';
+    if (activeId !== 'app-url-input') {
+      setAppUrlDraft(run.application_url || '');
+    }
+    if (activeId !== 'app-notes-input') {
+      setAppNotesDraft(run.application_notes || '');
+    }
+    if (run.application_url || run.application_notes) {
+      setNotesOpen(true);
+    }
+  }, [run.run_id, run.application_url, run.application_notes]);
+
+  async function handleApplicationStatusClick(nextStatus: ApplicationStatus) {
+    if (savingApp || nextStatus === run.application_status) return;
+    setSavingApp(true);
+    try {
+      const res = await updateApplication(run.run_id, { application_status: nextStatus });
+      onRunUpdated(res.run);
+      onToast(`Status atualizado: ${APPLICATION_STATUS_META[nextStatus].label}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Erro ao atualizar status.', true);
+    } finally {
+      setSavingApp(false);
+    }
+  }
+
+  async function handleSaveApplicationMeta() {
+    if (savingMetaRef.current) {
+      pendingMetaRef.current = true;
+      return;
+    }
+    const { runId, savedUrl, savedNotes, urlDraft, notesDraft } = latestMetaRef.current;
+    const trimmedUrl = urlDraft.trim();
+    const trimmedNotes = notesDraft.trim();
+    if (trimmedUrl === savedUrl.trim() && trimmedNotes === savedNotes.trim()) {
+      return;
+    }
+    savingMetaRef.current = true;
+    setSavingApp(true);
+    try {
+      const res = await updateApplication(runId, {
+        application_url: trimmedUrl,
+        application_notes: trimmedNotes,
+      });
+      latestMetaRef.current.savedUrl = res.run.application_url || '';
+      latestMetaRef.current.savedNotes = res.run.application_notes || '';
+      onRunUpdated(res.run);
+      onToast('Link e anotações salvos.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Erro ao salvar anotações.', true);
+    } finally {
+      savingMetaRef.current = false;
+      setSavingApp(false);
+      if (pendingMetaRef.current) {
+        pendingMetaRef.current = false;
+        void handleSaveApplicationMeta();
+      }
+    }
+  }
 
   const isJobDirty = jobDraft.trim() !== run.vaga_texto.trim();
 
@@ -463,6 +556,121 @@ export function RunDetailView({
         <p className="mt-4 max-w-3xl text-[0.93rem] leading-relaxed text-slate-700">
           {a.resumo_veredito}
         </p>
+
+        {/* Status da Candidatura (funil rápido 1 clique) */}
+        <div className="mt-4 rounded-xl border border-[#dbe3ee] bg-[#f8fafc] p-3.5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[0.78rem] font-bold text-slate-700">
+              Status da Candidatura
+            </span>
+            <div className="flex flex-wrap items-center gap-3 text-[0.74rem] text-slate-500">
+              {run.applied_at && (
+                <span>
+                  Aplicada em <strong className="text-slate-700">{run.applied_at}</strong>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setNotesOpen((v) => !v)}
+                className="inline-flex items-center gap-1 font-semibold text-[#1e3a5f] hover:underline"
+              >
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Link e anotações
+                {notesOpen ? (
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Status da candidatura"
+            className="flex flex-wrap gap-1.5"
+          >
+            {APPLICATION_STATUS_ORDER.map((statusKey) => {
+              const meta = APPLICATION_STATUS_META[statusKey];
+              const isActive = run.application_status === statusKey;
+              return (
+                <button
+                  key={statusKey}
+                  type="button"
+                  aria-pressed={isActive}
+                  disabled={savingApp}
+                  onClick={() => void handleApplicationStatusClick(statusKey)}
+                  className={`rounded-full border px-3 py-1 text-[0.76rem] font-bold transition disabled:opacity-60 ${
+                    isActive
+                      ? meta.activeBtnClass
+                      : 'border-[#c5d1e0] bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+                  }`}
+                >
+                  {meta.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {notesOpen && (
+            <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-[#dbe3ee] pt-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="app-url-input"
+                  className="text-[0.74rem] font-bold text-slate-700"
+                >
+                  Link da vaga (opcional)
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    id="app-url-input"
+                    type="url"
+                    value={appUrlDraft}
+                    onChange={(e) => setAppUrlDraft(e.target.value)}
+                    onBlur={() => void handleSaveApplicationMeta()}
+                    placeholder="https://www.linkedin.com/jobs/view/..."
+                    className="min-w-0 flex-1 rounded-lg border border-[#c5d1e0] bg-white px-2.5 py-1.5 text-[0.8rem] text-slate-900 placeholder:text-slate-400 focus:border-[#0284c7] focus:outline-none"
+                  />
+                  {appUrlDraft.trim().startsWith('http') && (
+                    <a
+                      href={appUrlDraft.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Abrir link da vaga"
+                      className="inline-flex items-center justify-center rounded-lg border border-[#c5d1e0] bg-white px-2.5 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="app-notes-input"
+                  className="text-[0.74rem] font-bold text-slate-700"
+                >
+                  Anotações (recrutador, etapa, feedback…)
+                </label>
+                <input
+                  id="app-notes-input"
+                  type="text"
+                  value={appNotesDraft}
+                  onChange={(e) => setAppNotesDraft(e.target.value)}
+                  onBlur={() => void handleSaveApplicationMeta()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveApplicationMeta();
+                    }
+                  }}
+                  placeholder="Ex: Entrevista técnica marcada para quinta às 15h"
+                  className="w-full rounded-lg border border-[#c5d1e0] bg-white px-2.5 py-1.5 text-[0.8rem] text-slate-900 placeholder:text-slate-400 focus:border-[#0284c7] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+        </div>
 
         {run.is_busy && (
           <LiveProgressBox

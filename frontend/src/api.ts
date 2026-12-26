@@ -1,4 +1,5 @@
 import type {
+  ApplicationStatus,
   PreferencesData,
   RunDetail,
   RunSummary,
@@ -85,6 +86,39 @@ export async function updateJobText(
 export async function deleteRun(runId: string): Promise<{ deleted: boolean; run_id: string }> {
   const res = await fetch(`/api/runs/${encodeURIComponent(runId)}`, { method: 'DELETE' });
   return parseJson<{ deleted: boolean; run_id: string }>(res, 'Não foi possível excluir esta vaga.');
+}
+
+export async function updateApplication(
+  runId: string,
+  payload: {
+    application_status?: ApplicationStatus;
+    application_url?: string;
+    application_notes?: string;
+  }
+): Promise<{ run: RunDetail }> {
+  const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/application`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJson<{ run: RunDetail }>(
+    res,
+    'Não foi possível atualizar o status da candidatura.'
+  );
+}
+
+export function buildApplicationsExportUrl(opts: {
+  status?: string;
+  q?: string;
+  minScore?: number;
+  format?: 'xlsx' | 'csv';
+}): string {
+  const params = new URLSearchParams();
+  if (opts.status && opts.status !== 'all') params.set('status', opts.status);
+  if (opts.q && opts.q.trim()) params.set('q', opts.q.trim());
+  if (opts.minScore !== undefined) params.set('min_score', String(opts.minScore));
+  params.set('format', opts.format || 'xlsx');
+  return `/api/applications/export?${params.toString()}`;
 }
 
 export async function pickFolder(

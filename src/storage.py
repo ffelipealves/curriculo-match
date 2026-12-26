@@ -13,6 +13,17 @@ from pathlib import Path
 from typing import Literal
 
 from src.config import Settings
+from src.db import (
+    ApplicationStatus,
+    VALID_APPLICATION_STATUSES,
+    delete_run_row,
+    ensure_db,
+    format_now_br,
+    get_indexed_run_ids,
+    normalize_application_status,
+    query_run_rows,
+    upsert_run_row,
+)
 from src.events import event_hub
 from src.schemas import AnaliseVaga, CurriculoAdaptado
 
@@ -41,6 +52,11 @@ class RunSummary:
     has_analysis: bool
     has_resume: bool
     pdf_pages: int | None
+    application_status: ApplicationStatus = "salva"
+    applied_at: str | None = None
+    application_updated_at: str | None = None
+    application_url: str = ""
+    application_notes: str = ""
 
     @property
     def is_busy(self) -> bool:
@@ -71,6 +87,11 @@ class RunRecord:
     pdf_pages: int | None
     exported_pdf_path: str | None = None
     exported_cover_pdf_path: str | None = None
+    application_status: ApplicationStatus = "salva"
+    applied_at: str | None = None
+    application_updated_at: str | None = None
+    application_url: str = ""
+    application_notes: str = ""
 
     @property
     def is_busy(self) -> bool:
@@ -126,6 +147,81 @@ def _write_meta(folder: Path, meta: dict) -> None:
     _atomic_write(folder / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
 
 
+def _build_index_row_from_disk(folder: Path) -> dict | None:
+    if not folder.is_dir() or not (folder / "vaga.txt").exists():
+        return None
+    try:
+        meta = _read_meta(folder)
+        analise_path = folder / "analise.json"
+        analise = (
+            AnaliseVaga.model_validate_json(analise_path.read_text(encoding="utf-8"))
+            if analise_path.exists()
+            else None
+        )
+    except Exception:
+        return None
+
+    default_status: RunStatus = "ready" if analise is not None else "error"
+    status: RunStatus = meta.get("status", default_status)
+    label = meta.get("label") or (analise.cargo if analise else folder.name)
+    empresa_informada = str(meta.get("empresa_informada", "")).strip()
+
+    return {
+        "run_id": folder.name,
+        "created_at": str(meta.get("created_at", "")),
+        "updated_at": str(meta.get("updated_at", "")),
+        "status": status,
+        "progress_percent": int(meta.get("progress_percent", 100 if status == "ready" else 0)),
+        "progress_message": str(meta.get("progress_message", "")),
+        "started_at": meta.get("started_at"),
+        "error_message": meta.get("error_message"),
+        "empresa": (
+            analise.empresa
+            if analise
+            else (
+                empresa_informada
+                or ("Analisando..." if status in BUSY_STATUSES else "Pendente")
+            )
+        ),
+        "cargo": analise.cargo if analise else label,
+        "idioma_vaga": analise.idioma_vaga if analise else "",
+        "nota_geral": analise.nota_geral if analise else None,
+        "veredito": analise.veredito if analise else None,
+        "has_analysis": analise is not None,
+        "has_resume": (folder / "curriculo.pdf").exists(),
+        "pdf_pages": meta.get("pdf_pages"),
+        "application_status": normalize_application_status(meta.get("application_status")),
+        "applied_at": meta.get("applied_at"),
+        "application_updated_at": meta.get("application_updated_at"),
+        "application_url": str(meta.get("application_url") or ""),
+        "application_notes": str(meta.get("application_notes") or ""),
+    }
+
+
+def _sync_folder_to_db(folder: Path, settings: Settings) -> None:
+    row = _build_index_row_from_disk(folder)
+    if row is not None:
+        upsert_run_row(settings.outputs_dir, row)
+
+
+def sync_runs_db(settings: Settings) -> None:
+    """Garante sincronia entre pastas em outputs/ e o índice SQLite (backfill automático)."""
+    if not settings.outputs_dir.exists():
+        return
+    ensure_db(settings.outputs_dir)
+    disk_folders = {
+        p.name: p
+        for p in settings.outputs_dir.iterdir()
+        if p.is_dir() and (p / "vaga.txt").exists()
+    }
+    indexed_ids = get_indexed_run_ids(settings.outputs_dir)
+
+    for missing_id in disk_folders.keys() - indexed_ids:
+        _sync_folder_to_db(disk_folders[missing_id], settings)
+    for stale_id in indexed_ids - disk_folders.keys():
+        delete_run_row(settings.outputs_dir, stale_id)
+
+
 def create_pending_run(
     vaga_texto: str,
     settings: Settings,
@@ -167,8 +263,14 @@ def create_pending_run(
             "started_at": time.time(),
             "error_message": None,
             "pdf_pages": None,
+            "application_status": "salva",
+            "applied_at": None,
+            "application_updated_at": None,
+            "application_url": "",
+            "application_notes": "",
         },
     )
+    _sync_folder_to_db(folder, settings)
     event_hub.publish()
     return run_id
 
@@ -206,8 +308,14 @@ def create_run(vaga_texto: str, analise: AnaliseVaga, settings: Settings) -> str
             "started_at": None,
             "error_message": None,
             "pdf_pages": None,
+            "application_status": "salva",
+            "applied_at": None,
+            "application_updated_at": None,
+            "application_url": "",
+            "application_notes": "",
         },
     )
+    _sync_folder_to_db(folder, settings)
     event_hub.publish()
     return run_id
 
@@ -242,6 +350,7 @@ def set_run_status(
     elif status in ("queued", "analyzing", "generating", "ready"):
         meta["error_message"] = None
     _write_meta(folder, meta)
+    _sync_folder_to_db(folder, settings)
     event_hub.publish()
 
 
@@ -254,6 +363,7 @@ def update_job_text(run_id: str, vaga_texto: str, settings: Settings) -> None:
         meta["label"] = _extract_label(vaga_texto)
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    _sync_folder_to_db(folder, settings)
     event_hub.publish()
 
 
@@ -270,6 +380,7 @@ def update_analysis(run_id: str, analise: AnaliseVaga, settings: Settings) -> No
     meta["error_message"] = None
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    _sync_folder_to_db(folder, settings)
     event_hub.publish()
 
 
@@ -308,6 +419,7 @@ def save_resume_data(
     meta["error_message"] = None
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    _sync_folder_to_db(folder, settings)
     event_hub.publish()
 
 
@@ -326,7 +438,58 @@ def set_exported_cover_pdf(
     meta["exported_cover_pdf_path"] = str(exported_path)
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    _sync_folder_to_db(folder, settings)
     event_hub.publish()
+
+
+def update_application_tracking(
+    run_id: str,
+    settings: Settings,
+    *,
+    application_status: str | None = None,
+    application_url: str | None = None,
+    application_notes: str | None = None,
+) -> RunRecord:
+    """Atualiza status no funil de candidaturas, link e anotações em meta.json e SQLite."""
+    folder = _resolve_run_dir(run_id, settings)
+    if not folder.exists() or not (folder / "vaga.txt").exists():
+        raise FileNotFoundError(f"Análise '{run_id}' não encontrada.")
+
+    meta = _read_meta(folder)
+    current_status = normalize_application_status(meta.get("application_status"))
+    now_br = format_now_br()
+
+    if application_status is not None:
+        cleaned_status = application_status.strip().lower()
+        if cleaned_status not in VALID_APPLICATION_STATUSES:
+            raise ValueError(
+                f"Status de candidatura inválido '{application_status}'. "
+                f"Use um de: {', '.join(VALID_APPLICATION_STATUSES)}."
+            )
+        meta["application_status"] = cleaned_status
+        if cleaned_status == "salva":
+            meta["applied_at"] = None
+        elif not meta.get("applied_at"):
+            meta["applied_at"] = now_br
+        if cleaned_status != current_status:
+            meta["application_updated_at"] = now_br
+
+    if application_url is not None:
+        cleaned_url = application_url.strip()
+        if cleaned_url and not cleaned_url.startswith(("http://", "https://")):
+            raise ValueError("O link da vaga precisa começar com http:// ou https://.")
+        meta["application_url"] = cleaned_url[:500]
+        meta["application_updated_at"] = now_br
+
+    if application_notes is not None:
+        meta["application_notes"] = application_notes.strip()[:2000]
+        meta["application_updated_at"] = now_br
+
+    meta["updated_at"] = str(int(time.time()))
+    _write_meta(folder, meta)
+    _sync_folder_to_db(folder, settings)
+    event_hub.publish()
+    return load_run(run_id, settings)
 
 
 def update_cover_letter(
@@ -401,63 +564,64 @@ def load_run(run_id: str, settings: Settings) -> RunRecord:
         pdf_pages=meta.get("pdf_pages"),
         exported_pdf_path=meta.get("exported_pdf_path"),
         exported_cover_pdf_path=meta.get("exported_cover_pdf_path"),
+        application_status=normalize_application_status(meta.get("application_status")),
+        applied_at=meta.get("applied_at"),
+        application_updated_at=meta.get("application_updated_at"),
+        application_url=str(meta.get("application_url") or ""),
+        application_notes=str(meta.get("application_notes") or ""),
     )
 
 
-def list_runs(settings: Settings) -> list[RunSummary]:
-    """Lista todas as análises em outputs/ (inclusive as que estão carregando), mais recentes primeiro."""
+def list_runs(
+    settings: Settings,
+    *,
+    application_status: str | None = None,
+    query: str | None = None,
+    min_score: int | None = None,
+) -> list[RunSummary]:
+    """Lista análises via índice SQLite sincronizado com outputs/, mais recentes primeiro."""
     if not settings.outputs_dir.exists():
         return []
 
-    items: list[RunSummary] = []
-    for folder in sorted(settings.outputs_dir.iterdir(), reverse=True):
-        if not folder.is_dir() or not (folder / "vaga.txt").exists():
-            continue
-        try:
-            meta = _read_meta(folder)
-            analise_path = folder / "analise.json"
-            analise = (
-                AnaliseVaga.model_validate_json(analise_path.read_text(encoding="utf-8"))
-                if analise_path.exists()
-                else None
-            )
-        except Exception:
-            continue
+    sync_runs_db(settings)
+    rows = query_run_rows(
+        settings.outputs_dir,
+        application_status=application_status,
+        query=query,
+        min_score=min_score,
+    )
 
-        default_status: RunStatus = "ready" if analise is not None else "error"
-        status: RunStatus = meta.get("status", default_status)
-        label = meta.get("label") or (analise.cargo if analise else folder.name)
-        empresa_informada = str(meta.get("empresa_informada", "")).strip()
-
-        items.append(
-            RunSummary(
-                run_id=folder.name,
-                created_at=meta.get("created_at", ""),
-                updated_at=str(meta.get("updated_at", "")),
-                status=status,
-                progress_percent=int(meta.get("progress_percent", 100 if status == "ready" else 0)),
-                progress_message=str(meta.get("progress_message", "")),
-                started_at=meta.get("started_at"),
-                error_message=meta.get("error_message"),
-                empresa=(
-                    analise.empresa
-                    if analise
-                    else (empresa_informada or ("Analisando..." if status in BUSY_STATUSES else "Pendente"))
-                ),
-                cargo=analise.cargo if analise else label,
-                idioma_vaga=analise.idioma_vaga if analise else "",
-                nota_geral=analise.nota_geral if analise else None,
-                veredito=analise.veredito if analise else None,
-                has_analysis=analise is not None,
-                has_resume=(folder / "curriculo.pdf").exists(),
-                pdf_pages=meta.get("pdf_pages"),
-            )
+    return [
+        RunSummary(
+            run_id=str(r["run_id"]),
+            created_at=str(r["created_at"] or ""),
+            updated_at=str(r["updated_at"] or ""),
+            status=r["status"],
+            progress_percent=int(r["progress_percent"] or 0),
+            progress_message=str(r["progress_message"] or ""),
+            started_at=r["started_at"],
+            error_message=r["error_message"],
+            empresa=str(r["empresa"] or ""),
+            cargo=str(r["cargo"] or ""),
+            idioma_vaga=str(r["idioma_vaga"] or ""),
+            nota_geral=r["nota_geral"],
+            veredito=r["veredito"],
+            has_analysis=bool(r["has_analysis"]),
+            has_resume=bool(r["has_resume"]),
+            pdf_pages=r["pdf_pages"],
+            application_status=normalize_application_status(r.get("application_status")),
+            applied_at=r.get("applied_at"),
+            application_updated_at=r.get("application_updated_at"),
+            application_url=str(r.get("application_url") or ""),
+            application_notes=str(r.get("application_notes") or ""),
         )
-    return items
+        for r in rows
+    ]
 
 
 def delete_run(run_id: str, settings: Settings) -> None:
     folder = _resolve_run_dir(run_id, settings)
     if folder.exists():
         shutil.rmtree(folder)
-        event_hub.publish()
+    delete_run_row(settings.outputs_dir, run_id)
+    event_hub.publish()

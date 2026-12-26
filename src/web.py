@@ -22,9 +22,11 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
 from src.ai import AIError, fetch_usage, run_structured
 from src.events import event_hub
+from src.export import build_applications_csv, build_applications_xlsx, export_filename
 from src.config import (
     API_PROVIDERS,
     DEFAULT_OPENAI_BASE_URL,
@@ -59,9 +61,16 @@ from src.storage import (
     list_runs,
     load_run,
     set_exported_cover_pdf,
+    update_application_tracking,
     update_cover_letter,
     update_job_text,
 )
+
+
+class ApplicationUpdatePayload(BaseModel):
+    application_status: str | None = None
+    application_url: str | None = None
+    application_notes: str | None = None
 
 settings = get_settings()
 app = FastAPI(title="Currículo Match")
@@ -266,6 +275,11 @@ def _serialize_summary(r: RunSummary) -> dict:
         "veredito": r.veredito,
         "has_resume": r.has_resume,
         "pdf_pages": r.pdf_pages,
+        "application_status": r.application_status,
+        "applied_at": r.applied_at,
+        "application_updated_at": r.application_updated_at,
+        "application_url": r.application_url,
+        "application_notes": r.application_notes,
     }
 
 
@@ -298,6 +312,11 @@ def _serialize_run_detail(run: RunRecord) -> dict:
         "pdf_pages": run.pdf_pages,
         "exported_pdf_path": run.exported_pdf_path,
         "exported_cover_pdf_path": run.exported_cover_pdf_path,
+        "application_status": run.application_status,
+        "applied_at": run.applied_at,
+        "application_updated_at": run.application_updated_at,
+        "application_url": run.application_url,
+        "application_notes": run.application_notes,
     }
 
 
@@ -396,6 +415,14 @@ def frontend_assets(asset_path: str) -> FileResponse:
     if not str(target).startswith(str(assets_root)) or not target.is_file():
         raise HTTPException(status_code=404, detail="Asset não encontrado.")
     return FileResponse(target, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/candidaturas", response_model=None)
+def applications_page(request: Request) -> Response:
+    spa_index = _spa_index_path()
+    if spa_index is not None:
+        return FileResponse(spa_index, headers={"Cache-Control": "no-store"})
+    return RedirectResponse(url="/", status_code=303)
 
 
 @app.get("/", response_model=None)
@@ -606,6 +633,61 @@ def api_delete_run(run_id: str) -> JSONResponse:
 
     delete_run(run_id, settings)
     return JSONResponse({"deleted": True, "run_id": run_id}, headers={"Cache-Control": "no-store"})
+
+
+@app.patch("/api/runs/{run_id}/application")
+def api_update_application(run_id: str, payload: ApplicationUpdatePayload) -> JSONResponse:
+    """Atualiza tag do funil de candidaturas, link e anotações de uma vaga."""
+    try:
+        updated = update_application_tracking(
+            run_id,
+            settings,
+            application_status=payload.application_status,
+            application_url=payload.application_url,
+            application_notes=payload.application_notes,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Esta análise não foi encontrada.") from exc
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400, headers={"Cache-Control": "no-store"})
+
+    return JSONResponse(
+        {"run": _serialize_run_detail(updated)},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/applications/export")
+def api_export_applications(
+    status: str | None = None,
+    q: str | None = None,
+    min_score: int | None = None,
+    format: str = "xlsx",
+) -> Response:
+    """Exporta as candidaturas filtradas em Excel (.xlsx) ou CSV (.csv)."""
+    runs = list_runs(
+        settings,
+        application_status=status,
+        query=q,
+        min_score=min_score,
+    )
+    fmt = (format or "xlsx").strip().lower()
+    filename = export_filename(fmt)
+    if fmt == "csv":
+        content = build_applications_csv(runs)
+        media_type = "text/csv; charset=utf-8"
+    else:
+        content = build_applications_xlsx(runs)
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/api/usage")
