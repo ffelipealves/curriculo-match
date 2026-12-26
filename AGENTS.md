@@ -1,0 +1,91 @@
+# AGENTS.md — Guia de Desenvolvimento para Agentes
+
+Este arquivo orienta agentes de código (`agy`, `codex`, `claude` e similares) que atuam neste repositório (**Currículo Match**).
+
+Para entender o fluxo técnico completo e o roadmap de evoluções, consulte também [`ARCHITECTURE.md`](ARCHITECTURE.md), [`README.md`](README.md) e [`PERFIL-BASE.md`](PERFIL-BASE.md).
+
+---
+
+## 1. O que é o projeto
+
+Aplicação web local (Python 3.12 + FastAPI + Jinja2) para:
+1. Avaliar a aderência de uma vaga de emprego (score `0–100`, 4 critérios, pontos fortes, gaps e palavras-chave ATS) comparando a descrição colada com o perfil real do candidato.
+2. Gerar **currículo ATS de 1 página A4** (HTML + PDF) e **Cover Letter** (TXT + HTML + PDF) adaptados à vaga, sem alucinar experiências ou métricas.
+
+---
+
+## 2. Mapa rápido do repositório
+
+| Caminho | Responsabilidade única |
+|---|---|
+| `src/config.py` | Carrega `.env`, catálogo de providers (`PROVIDER_CATALOG`), `preferences.json`, resolução de modelo/esforço e `ContactInfo`. |
+| `src/schemas.py` | Schemas Pydantic v2 de saída estruturada (`AnaliseVaga`, `CurriculoAdaptado`). |
+| `src/profile.py` | Valida e lê em tempo real os 3 arquivos `.md` do perfil base (`PERFIL-BASE.md`). |
+| `src/prompts.py` | Sanitização da vaga, cálculo de cobertura ATS e prompts das etapas 1 e 2 (com regras anti-alucinação). |
+| `src/ai.py` | Camada multi-provider: CLIs locais (`agy`, `codex`, `claude`) e APIs diretas (`gemini_api`, `openai_api`, `anthropic_api`) + cota (`fetch_usage`). |
+| `src/jobs.py` | Fila assíncrona em memória (`ThreadPoolExecutor`, 2 workers) com recuperação de runs órfãos. |
+| `src/pdf.py` | Renderização Jinja2 de currículo e cover letter + exportação PDF A4 via Chrome/Chromium headless (`pypdf` confere 1 página e ativa modo `compact`). |
+| `src/storage.py` | Persistência sem banco de dados em `outputs/<run_id>/` usando escrita atômica (`temp` + `os.replace`). |
+| `src/web.py` | Rotas FastAPI (HTML + API JSON `/api/status`, `/api/usage`, `/api/preferences`, `/api/analyze`, `/api/pick-folder`). |
+| `templates/index.html` | Interface web completa (sidebar, tela de nova análise, abas de resultado e modais nativos `<dialog>`). |
+| `templates/resume.html` | Layout A4 do currículo ATS (suporta modo normal e `compact=True`). |
+| `templates/cover_letter.html` | Layout A4 da Cover Letter no mesmo estilo visual do currículo. |
+| `tests/test_core.py` | Suíte de testes automatizados (`pytest` + `FastAPI TestClient`). |
+
+---
+
+## 3. Comandos essenciais
+
+```bash
+# Instalar/sincronizar dependências
+uv sync
+
+# Rodar servidor local de desenvolvimento
+uv run uvicorn src.web:app --reload
+
+# Rodar todos os testes (requer Chrome/Chromium no PATH para os 3 testes de PDF real)
+uv run pytest -v
+
+# Rodar testes sem depender de Chrome/Chromium
+uv run pytest -v -k "not pdf_generation and not exports_pdf and not folder_preferences"
+
+# Validar sintaxe do JavaScript inline de templates/index.html
+.venv/bin/python -c "import re; html = open('templates/index.html').read(); m = re.search(r'<script>(.*)</script>', html, re.S); open('/tmp/check_index.js', 'w').write(m.group(1))" && node --check /tmp/check_index.js && rm -f /tmp/check_index.js
+```
+
+---
+
+## 4. Regras e invariantes (NÃO QUEBRAR)
+
+### Segurança e privacidade
+1. **Nunca commitar** `.env`, `preferences.json` ou `outputs/`.
+2. **Nunca expor chaves de API** em respostas HTTP (`/api/preferences`) ou no HTML renderizado — devolva apenas `configured`, `source` (`"ui" | "env" | "none"`) e `hint` mascarada (`mask_api_key`).
+3. Ao gravar chaves de API em `preferences.json`, preserve permissão restrita (`0o600`) e escrita atômica.
+4. **Nunca usar dados pessoais reais** do usuário em testes, exemplos ou commits — use fixtures fictícias (ex.: `Alex Silva`, `Acme Tech`).
+
+### IA e Multi-Provider
+5. **Isolamento de créditos nos CLIs locais:**
+   - Ao invocar `agy`: remova `ANTIGRAVITY_*` e `AGY_*` do ambiente do subprocesso.
+   - Ao invocar `codex`: remova `OPENAI_API_KEY` e `OPENAI_BASE_URL` para usar a assinatura local do Codex CLI.
+   - Ao invocar `claude`: remova `ANTHROPIC_API_KEY` e `CLAUDECODE`, e **não** passe `--bare` (que quebra o login OAuth da assinatura Claude).
+6. **Sem ambiguidade no modelo do `agy`:** `agy_model` armazena e exibe apenas a **família** (ex.: `gemini-4-neon`, via `strip_effort_suffix`). O sufixo `-low` / `-medium` / `-high` é sempre derivado das opções de esforço de cada etapa (`resolve_model_for_effort`).
+7. **Schemas estritos:** ao adicionar campos em `src/schemas.py`, garanta compatibilidade com `_strict_openai_schema` (OpenAI API / Codex exigem `additionalProperties: false` e todas as chaves de `properties` em `required`).
+8. **Regra anti-alucinação:** dados de contato do cabeçalho vêm exclusivamente do `.env` (`ContactInfo`) e fatos profissionais vêm exclusivamente dos 3 `.md` em `profile_dir`.
+
+### Storage, Concorrência e PDF
+9. **Escrita atômica:** toda gravação em `outputs/` ou `preferences.json` deve usar arquivo temporário + `os.replace`.
+10. **Proteção de concorrência:** enquanto `run.is_busy` for `True`, rotas de edição, regeração, download de PDF/cover letter e exclusão devem continuar bloqueadas com HTTP `409`.
+11. **Currículo sempre em 1 página:** preserve o fallback automático de `build_resume_files()` para `compact=True` quando o PDF exceder 1 página.
+
+### Interface e UX
+12. **Auto-save nas Configurações:** o modal `#settings-modal` salva automaticamente ao alterar opções/campos e fecha apenas pelo `×`, clique fora ou `Esc` (sem botões "Salvar" ou "Fechar" no rodapé).
+13. **Idioma da UI e mensagens:** toda a interface, mensagens de erro, toasts e documentação do repositório são em **Português do Brasil (PT-BR)**.
+
+---
+
+## 5. Checklist antes de concluir qualquer alteração
+
+1. Rodar `pytest` (e validar JS com `node --check` se alterou `templates/index.html`).
+2. Se adicionou rota, variável de ambiente, provider ou mudou a arquitetura, atualizar `.env.example`, `README.md`, `ARCHITECTURE.md` e este `AGENTS.md`.
+3. Manter mudanças focadas — cada arquivo em `src/` deve preservar sua responsabilidade única.
+4. **Commits:** usar Conventional Commits curtos em português (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`).

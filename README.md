@@ -29,6 +29,18 @@ uv run uvicorn src.web:app --reload
 
 Depois abra **http://127.0.0.1:8000** no navegador.
 
+### Rodar os testes
+
+```bash
+uv run pytest -v
+```
+
+## Documentação do repositório
+
+- [`PERFIL-BASE.md`](PERFIL-BASE.md) — estrutura exigida dos arquivos `.md` do seu currículo base e pastas de PDFs.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — arquitetura técnica, fluxo de dados, rotas e roadmap de melhorias.
+- [`AGENTS.md`](AGENTS.md) (e [`CLAUDE.md`](CLAUDE.md)) — guia de desenvolvimento, invariantes e comandos para agentes de código (`agy`, `codex`, `claude`).
+
 ## Como o projeto funciona (arquivo por arquivo)
 
 Cada arquivo em `src/` tem **uma única responsabilidade**:
