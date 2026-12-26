@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T16:33:00Z",
+  "title": "Design System: Currículo Match",
+  "extensions": {
+    "colorMeta": {
+      "paper-ground": {
+        "role": "neutral",
+        "displayName": "Paper Ground",
+        "canonical": "#FBF9F4",
+        "tonalRamp": [
+          "#2A2823",
+          "#4A463D",
+          "#6F695C",
+          "#968F7F",
+          "#BDB6A6",
+          "#DFD9CB",
+          "#F3EFE6",
+          "#FBF9F4"
+        ]
+      },
+      "linen-rail": {
+        "role": "neutral",
+        "displayName": "Linen Rail",
+        "canonical": "#F3EFE6",
+        "tonalRamp": [
+          "#282620",
+          "#464238",
+          "#696355",
+          "#8E8776",
+          "#B4AC9B",
+          "#D6CFC0",
+          "#EAE4D7",
+          "#F3EFE6"
+        ]
+      },
+      "graphite-ink": {
+        "role": "neutral",
+        "displayName": "Graphite Ink",
+        "canonical": "#2A2B2E",
+        "tonalRamp": [
+          "#161719",
+          "#2A2B2E",
+          "#424348",
+          "#5A5A66",
+          "#7A7B86",
+          "#A4A5AF",
+          "#D1D2D8",
+          "#F1F1F4"
+        ]
+      },
+      "slate-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "canonical": "#5A5A66",
+        "tonalRamp": [
+          "#212126",
+          "#393942",
+          "#5A5A66",
+          "#747482",
+          "#9494A1",
+          "#B7B7C2",
+          "#DCDCE2",
+          "#F4F4F7"
+        ]
+      },
+      "vermilion-needle": {
+        "role": "primary",
+        "displayName": "Vermilion Needle",
+        "canonical": "#FE5D26",
+        "tonalRamp": [
+          "#4D1403",
+          "#7A2206",
+          "#AE3108",
+          "#CB3B0B",
+          "#FE5D26",
+          "#FF8B61",
+          "#F5C3B0",
+          "#FFF1EB"
+        ]
+      },
+      "vermilion-action": {
+        "role": "primary",
+        "displayName": "Vermilion Action",
+        "canonical": "#CB3B0B",
+        "tonalRamp": [
+          "#4D1403",
+          "#7A2206",
+          "#AE3108",
+          "#CB3B0B",
+          "#FE5D26",
+          "#FF8B61",
+          "#F5C3B0",
+          "#FFF1EB"
+        ]
+      },
+      "indigo-bar": {
+        "role": "secondary",
+        "displayName": "Indigo Bar",
+        "canonical": "#6E75A8",
+        "tonalRamp": [
+          "#1F2238",
+          "#353A5E",
+          "#4B5284",
+          "#6E75A8",
+          "#8C92BD",
+          "#B0B5D4",
+          "#D5D8EA",
+          "#EEF0F8"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Primary H1 view headings with balanced wrapping."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section, tab panel, and modal titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Summaries, criteria justifications, and job descriptions (65-72ch)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, tabs, table headers, and form labels."
+      },
+      "measure": {
+        "displayName": "Measure Mono",
+        "purpose": "Scores, graduated tape ticks, timers, percentages, and file paths only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet-subtle",
+        "value": "0 1px 2px rgba(42, 43, 46, 0.04)",
+        "purpose": "Subtle grounding under white sheets on warm paper."
+      },
+      {
+        "name": "toast-float",
+        "value": "0 12px 32px rgba(42, 43, 46, 0.22)",
+        "purpose": "Floating status notifications."
+      },
+      {
+        "name": "dialog-lift",
+        "value": "0 24px 56px rgba(42, 43, 46, 0.22)",
+        "purpose": "Native modal dialogs above blurred backdrop."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-measure",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "240ms measuring-tape fill transition."
+      },
+      {
+        "name": "duration-ui",
+        "value": "150ms",
+        "purpose": "Fast state feedback on buttons, tabs, and filters."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Hero Measure Tape",
+      "kind": "custom",
+      "description": "Graduated 0-100 tailor's measuring tape with 75 cutoff mark and vermilion needle.",
+      "html": "<div class=\"ds-tape-wrap\"><div class=\"ds-tape\"><div class=\"ds-tape-cut\"></div><div class=\"ds-tape-fill\" style=\"width:86%\"></div></div><div class=\"ds-tape-scale\"><span style=\"left:0\">0</span><span style=\"left:50%;transform:translateX(-50%)\">50</span><span class=\"ds-tape-75\" style=\"left:75%;transform:translateX(-50%)\">75</span><span style=\"right:0\">100</span></div></div>",
+      "css": ".ds-tape-wrap{font-family:'JetBrains Mono',monospace;width:100%}.ds-tape{position:relative;height:38px;border-radius:7px;background:#F6F2EA;border:1px solid #E0DACD;overflow:hidden}.ds-tape::after{content:'';position:absolute;inset:0;z-index:2;background-image:repeating-linear-gradient(to right,rgba(42,43,46,.28) 0 1px,transparent 1px 25%),repeating-linear-gradient(to right,rgba(42,43,46,.16) 0 1px,transparent 1px 5%);background-size:100% 100%,100% 42%;background-position:0 0,0 100%;background-repeat:no-repeat}.ds-tape-cut{position:absolute;top:0;bottom:0;left:75%;width:1.5px;background:rgba(42,43,46,.45);z-index:3}.ds-tape-fill{position:absolute;top:0;bottom:0;left:0;z-index:1;background:linear-gradient(90deg,rgba(110,117,168,.22),rgba(110,117,168,.3) 62%,rgba(254,93,38,.26));border-right:3px solid #FE5D26}.ds-tape-scale{position:relative;height:16px;margin-top:6px;font-size:11px;color:#5A5A66}.ds-tape-scale span{position:absolute;top:0}.ds-tape-75{color:#2A2B2E;font-weight:700}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary AA vermilion action for analyzing jobs, generating resumes, and exporting Excel.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Gerar Currículo + Cover Letter</button>",
+      "css": ".ds-btn-primary{font-family:'Schibsted Grotesk',sans-serif;font-size:14px;font-weight:700;padding:10px 16px;border-radius:8px;border:none;background:#CB3B0B;color:#FFFFFF;cursor:pointer;transition:background .15s}.ds-btn-primary:hover{background:#AE3108}.ds-btn-primary:focus-visible{outline:2px solid #FE5D26;outline-offset:2px}.ds-btn-primary:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral sheet button for PDF download, HTML preview, CSV export, and cancel actions.",
+      "html": "<button type=\"button\" class=\"ds-btn-sec\">Baixar PDF</button>",
+      "css": ".ds-btn-sec{font-family:'Schibsted Grotesk',sans-serif;font-size:13.5px;font-weight:700;padding:8px 14px;border-radius:8px;border:1px solid #C9C1B2;background:#FFFFFF;color:#2A2B2E;cursor:pointer;transition:background .15s,border-color .15s}.ds-btn-sec:hover{background:#F6F2EA;border-color:rgba(42,43,46,.4)}.ds-btn-sec:focus-visible{outline:2px solid #FE5D26;outline-offset:2px}"
+    },
+    {
+      "name": "Tab Tray",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Linen-backed tab strip with high-contrast graphite active pill.",
+      "html": "<div class=\"ds-tabs\"><button type=\"button\" class=\"ds-tab ds-tab-on\">Score &amp; Critérios</button><button type=\"button\" class=\"ds-tab\">Pontos Fortes &amp; Gaps</button></div>",
+      "css": ".ds-tabs{display:inline-flex;gap:4px;padding:6px;border-radius:12px;background:#F3EFE6;border:1px solid #E0DACD;font-family:'Schibsted Grotesk',sans-serif}.ds-tab{padding:8px 14px;border-radius:8px;border:none;background:transparent;color:#5A5A66;font-size:13.5px;font-weight:700;cursor:pointer;transition:background .15s,color .15s}.ds-tab:hover{background:rgba(255,255,255,.8);color:#2A2B2E}.ds-tab-on,.ds-tab-on:hover{background:#2A2B2E;color:#FBF9F4}.ds-tab:focus-visible{outline:2px solid #FE5D26;outline-offset:2px}"
+    },
+    {
+      "name": "Criterion Measure Card",
+      "kind": "card",
+      "refersTo": "sheet-card",
+      "description": "Standalone criterion card on warm paper ground with calibrated mini-tape.",
+      "html": "<article class=\"ds-crit\"><div class=\"ds-crit-top\"><span>Stack Técnica</span><span class=\"ds-crit-num\">92/100</span></div><div class=\"ds-mini\"><div class=\"ds-mini-fill\" style=\"width:92%\"></div></div><p class=\"ds-crit-p\">FastAPI, React e AWS batem direto.</p></article>",
+      "css": ".ds-crit{font-family:'Schibsted Grotesk',sans-serif;background:#FFFFFF;border:1px solid #E0DACD;border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(42,43,46,.04)}.ds-crit-top{display:flex;justify-content:space-between;font-weight:700;font-size:15px;color:#2A2B2E;margin-bottom:10px}.ds-crit-num{font-family:'JetBrains Mono',monospace;font-size:13.5px;color:#B43409}.ds-mini{position:relative;height:13px;border-radius:4px;background:#EAE4D7;border:1px solid rgba(201,193,178,.72);overflow:hidden;margin-bottom:12px}.ds-mini::after{content:'';position:absolute;inset:0;z-index:2;background-image:repeating-linear-gradient(to right,rgba(42,43,46,.22) 0 1px,transparent 1px 10%);background-size:100% 55%;background-position:0 100%;background-repeat:no-repeat}.ds-mini-fill{height:100%;background:rgba(110,117,168,.84);border-right:2.5px solid #FE5D26}.ds-crit-p{margin:0;font-size:13.5px;color:#5A5A66;line-height:1.5}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Warm drafting-paper input field that lifts to crisp white with vermilion border on focus.",
+      "html": "<input type=\"text\" class=\"ds-input\" placeholder=\"Ex: Acme Tech\" />",
+      "css": ".ds-input{font-family:'Schibsted Grotesk',sans-serif;font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid #C9C1B2;background:#FBF9F4;color:#2A2B2E;transition:border-color .15s,background .15s}.ds-input:focus{outline:none;border-color:#FE5D26;background:#FFFFFF}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Sob medida",
+    "overview": "Currículo Match trata a análise de vagas como uma mesa de alfaiataria de precisão: o perfil real do candidato é medido sem exagero contra cada descrição de vaga. Em vez do azul corporativo padrão e dos anéis de progresso genéricos de dashboards SaaS, a interface assenta folhas brancas nítidas sobre papel de molde quente, com uma barra lateral em linho e a fita métrica graduada (0–100 com linha de corte em 75) como assinatura visual única.\n\nA energia da paleta Coolors (#FBF9F4, #FE5D26, #2A2B2E, #5A5A66, #6E75A8) trabalha com disciplina de modo Operate: neutros quentes carregam 90% da área de leitura, o índigo mensura critérios e cotas, o grafite firma navegação e hierarquia, e o laranja vermelhão marca o ponto exato de corte e a ação principal da tela.",
+    "keyCharacteristics": [
+      "Papel de molde quente e barra lateral em linho substituem cinzas frios de dashboard genérico.",
+      "Fita métrica graduada com réguas visíveis sobre o preenchimento substitui anéis de progresso no score principal e nos 4 critérios.",
+      "Hierarquia contida de ferramenta de trabalho (sem cartões aninhados nem rótulos decorativos acima de títulos).",
+      "Contraste WCAG AA (≥ 4,5:1) garantido em todos os botões, etiquetas e estados ativos."
+    ],
+    "rules": [
+      {
+        "name": "The Action-and-Needle Rule",
+        "body": "Reserve o vermelhão vivo (#FE5D26) estritamente para a agulha da fita métrica, foco de teclado e progresso; todo texto branco sobre botão vermelhão usa o tom AA #CB3B0B.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Neutrals Rule",
+        "body": "Separe navegação (#F3EFE6) de área de trabalho (#FBF9F4) por diferença tonal quente e linha de 1px em #E0DACD, nunca por sombra pesada.",
+        "section": "colors"
+      },
+      {
+        "name": "The Real-Measurement Rule",
+        "body": "Use JetBrains Mono apenas onde há medição, escala ou caminho de disco; rótulos de interface, botões e frases de status ficam em Schibsted Grotesk com tabular-nums quando contêm números.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-Sheet Rule",
+        "body": "Nunca aninhe cartões arredondados dentro de outros cartões; seções internas dentro de uma folha separam-se por divisória horizontal de 1px em #E0DACD, e grades de critérios vivem diretamente sobre o fundo #FBF9F4.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do manter a paleta Coolors (#FBF9F4, #FE5D26, #2A2B2E, #5A5A66, #6E75A8) como única fonte de cor da SPA, usando #CB3B0B e #4B5284 sempre que houver texto branco ou contraste AA exigido.",
+      "Do apresentar o score principal e os 4 critérios com as fitas métricas graduadas (HeroMeasureTape e CriterionMeasureCard) e numerais tabulares.",
+      "Do preservar <h1> balanceado (text-wrap: balance) em cada visão principal e divisórias 1px em #E0DACD dentro de folhas compostas.",
+      "Do manter os templates de PDF/HTML do currículo e da cover letter (templates/resume.html, templates/cover_letter.html) sóbrios e otimizados para ATS, fora desta estilização."
+    ],
+    "donts": [
+      "Don't aninhar cartões arredondados dentro de outro cartão branco (ex.: caixas para o score ou para a faixa de status dentro da folha da vaga).",
+      "Don't usar JetBrains Mono em frases de status, nomes de botões ou tags de idioma; reserve-a para escalas, notas, timers e caminhos de disco.",
+      "Don't usar glifos Unicode (✓, ★) ou emojis no lugar de ícones Lucide.",
+      "Don't adicionar botões \"Salvar\" ou \"Fechar\" no rodapé do modal de Configurações (auto-save obrigatório)."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "ec6be93315fae7b79db040635371a3bd7e8b504aa651db220337c9ec589065e4"
+  }
+}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderOpen, Loader2, RefreshCw, X } from 'lucide-react';
+import { Check, FolderOpen, Loader2, RefreshCw, X } from 'lucide-react';
 import { pickFolder, savePreferences } from '../api';
 import type { EffortLevel, PreferencesData, ProviderId, UsageData } from '../types';
+import { BTN_SECONDARY_CLASS, INPUT_CLASS, formatResetTime, quotaFillClass } from './ui';
 
 interface SettingsModalProps {
   open: boolean;
@@ -13,30 +14,6 @@ interface SettingsModalProps {
   onPreferencesSaved: (next: PreferencesData) => void;
   onRefreshUsage: (force?: boolean) => void;
   onToast: (message: string, isError?: boolean) => void;
-}
-
-function quotaFillClass(pct: number): string {
-  if (pct >= 50) return 'bg-emerald-600';
-  if (pct >= 20) return 'bg-amber-500';
-  return 'bg-red-600';
-}
-
-function formatResetTime(iso: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  const timeFmt = new Intl.DateTimeFormat('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(d);
-  if (sameDay) return `renova às ${timeFmt}`;
-  const dateFmt = new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-  }).format(d);
-  return `renova em ${dateFmt} às ${timeFmt}`;
 }
 
 const EFFORT_ITEMS: { value: EffortLevel; label: string; scoreSub: string; tailorSub: string }[] = [
@@ -90,7 +67,6 @@ export function SettingsModal({
   const savingRef = useRef(false);
   const pendingRef = useRef(false);
 
-  // Ref com o estado mais recente para evitar closures defasadas na fila de auto-save
   const latestStateRef = useRef({
     selectedProvider,
     scoreEffort,
@@ -114,7 +90,6 @@ export function SettingsModal({
     prefs,
   };
 
-  // Sincroniza estado ao abrir o modal
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -226,12 +201,10 @@ export function SettingsModal({
       const updated = await savePreferences(fd);
       onPreferencesSaved(updated);
 
-      // Normaliza agy_model se o usuário não estiver focado nele
       const activeId = document.activeElement?.id || '';
       if (activeId !== 'settings-agy-model') {
         setModels((prev) => ({ ...prev, agy_model: updated.models.agy_model }));
       }
-      // Limpa inputs de senha cujas chaves acabaram de ser salvas
       setApiKeysDraft((prev) => ({
         gemini_api:
           sentKeys.gemini_api && prev.gemini_api.trim() === sentKeys.gemini_api
@@ -249,8 +222,8 @@ export function SettingsModal({
 
       setSaveStatus(
         waitingForApiKey
-          ? { text: '✓ Salvo (cole a chave para ativar a API selecionada)', tone: 'warn' }
-          : { text: '✓ Salvo automaticamente', tone: 'saved' }
+          ? { text: 'Salvo (cole a chave para ativar a API selecionada)', tone: 'warn' }
+          : { text: 'Salvo automaticamente', tone: 'saved' }
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao salvar configurações.';
@@ -323,14 +296,14 @@ export function SettingsModal({
 
   const statusToneClass =
     saveStatus.tone === 'saving'
-      ? 'text-[#0284c7] font-semibold'
+      ? 'text-indigo-ink font-semibold'
       : saveStatus.tone === 'saved'
-        ? 'text-emerald-700 font-semibold'
+        ? 'text-ok font-semibold'
         : saveStatus.tone === 'warn'
-          ? 'text-amber-700 font-semibold'
+          ? 'text-warn font-semibold'
           : saveStatus.tone === 'error'
-            ? 'text-red-700 font-semibold'
-            : 'text-slate-500';
+            ? 'text-danger font-semibold'
+            : 'text-muted';
 
   return (
     <dialog
@@ -346,24 +319,24 @@ export function SettingsModal({
       className="app-dialog app-dialog-wide"
     >
       <div className="mb-1.5 flex items-center justify-between gap-3">
-        <h2 id="settings-modal-title" className="text-[1.12rem] font-extrabold text-slate-900">
+        <h2 id="settings-modal-title" className="text-[1.15rem] font-extrabold text-ink">
           Configurações
         </h2>
         <button
           type="button"
           onClick={handleDialogClose}
           aria-label="Fechar configurações"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-rail hover:text-ink"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
-      <p className="mb-4 text-[0.84rem] text-slate-600">
+      <p className="mb-4 text-[0.84rem] text-muted">
         Escolha qual IA usar (CLI local com seus créditos ou API direta), ajuste o esforço e
         configure as pastas padrão.
       </p>
 
-      {prefs && (
+      {prefs ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -372,8 +345,8 @@ export function SettingsModal({
           className="flex flex-col gap-5"
         >
           {/* 1. Motor de IA */}
-          <div className="border-b border-slate-100 pb-4">
-            <div className="mb-1.5 text-[0.7rem] font-bold uppercase tracking-wider text-slate-500">
+          <div className="border-b border-line pb-4">
+            <div className="mb-2 text-[0.76rem] font-bold text-muted">
               CLIs locais (créditos da sua conta/assinatura)
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -391,25 +364,20 @@ export function SettingsModal({
                       if (p.id === 'agy') onRefreshUsage(false);
                       void persistNow({ selectedProvider: p.id });
                     }}
-                    className={`flex min-h-[62px] flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left transition ${
+                    className={`flex min-h-[62px] flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left transition duration-150 ${
                       checked
-                        ? 'border-[#1e3a5f] bg-[#edf3fa] shadow-[0_0_0_2px_rgba(30,58,95,0.12)]'
-                        : 'border-[#c5d1e0] bg-[#f8fafc] hover:border-slate-400'
+                        ? 'border-ink bg-rail shadow-[0_0_0_1px_var(--color-ink)]'
+                        : 'border-line-strong bg-ground hover:border-ink/40'
                     }`}
                   >
-                    <span
-                      translate="no"
-                      className={`text-[0.82rem] font-bold ${
-                        checked ? 'text-[#1e3a5f]' : 'text-slate-900'
-                      }`}
-                    >
+                    <span translate="no" className="text-[0.82rem] font-bold text-ink">
                       {p.short_label}
                     </span>
                     <span
                       className={`rounded-full border px-1.5 py-0.5 text-[0.67rem] font-bold ${
                         p.installed
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                          : 'border-amber-200 bg-amber-50 text-amber-700'
+                          ? 'border-ok-border bg-ok-soft text-ok'
+                          : 'border-warn-border bg-warn-soft text-warn'
                       }`}
                     >
                       {p.installed ? 'Instalado' : 'Não no PATH'}
@@ -419,7 +387,7 @@ export function SettingsModal({
               })}
             </div>
 
-            <div className="mb-1.5 mt-3 text-[0.7rem] font-bold uppercase tracking-wider text-slate-500">
+            <div className="mb-2 mt-3.5 text-[0.76rem] font-bold text-muted">
               APIs diretas (sua chave de API)
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -446,25 +414,20 @@ export function SettingsModal({
                         }, 30);
                       }
                     }}
-                    className={`flex min-h-[62px] flex-col items-start gap-1 rounded-xl border px-3 py-2 text-left transition ${
+                    className={`flex min-h-[62px] flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left transition duration-150 ${
                       checked
-                        ? 'border-[#1e3a5f] bg-[#edf3fa] shadow-[0_0_0_2px_rgba(30,58,95,0.12)]'
-                        : 'border-[#c5d1e0] bg-[#f8fafc] hover:border-slate-400'
+                        ? 'border-ink bg-rail shadow-[0_0_0_1px_var(--color-ink)]'
+                        : 'border-line-strong bg-ground hover:border-ink/40'
                     }`}
                   >
-                    <span
-                      translate="no"
-                      className={`text-[0.82rem] font-bold ${
-                        checked ? 'text-[#1e3a5f]' : 'text-slate-900'
-                      }`}
-                    >
+                    <span translate="no" className="text-[0.82rem] font-bold text-ink">
                       {p.short_label}
                     </span>
                     <span
                       className={`rounded-full border px-1.5 py-0.5 text-[0.67rem] font-bold ${
                         p.ready
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                          : 'border-amber-200 bg-amber-50 text-amber-700'
+                          ? 'border-ok-border bg-ok-soft text-ok'
+                          : 'border-warn-border bg-warn-soft text-warn'
                       }`}
                     >
                       {p.api_key_configured ? 'Chave salva' : p.ready ? 'Compatível' : 'Sem chave'}
@@ -474,14 +437,14 @@ export function SettingsModal({
               })}
             </div>
 
-            {currentMeta && (
-              <div className="mt-3 flex flex-col gap-3 rounded-xl border border-[#dbe3ee] bg-[#f8fafc] p-3.5">
-                <p className="text-[0.76rem] text-slate-600">{currentMeta.description}</p>
+            {currentMeta ? (
+              <div className="mt-3 flex flex-col gap-3 rounded-lg border border-line bg-ground p-3.5">
+                <p className="text-[0.76rem] text-muted">{currentMeta.description}</p>
 
                 <div className="flex flex-col gap-1">
                   <label
                     htmlFor={`settings-${currentMeta.id}-model`}
-                    className="text-[0.78rem] font-bold text-slate-800"
+                    className="text-[0.78rem] font-bold text-ink"
                   >
                     {currentMeta.id === 'agy'
                       ? 'Família do modelo (agy)'
@@ -499,22 +462,22 @@ export function SettingsModal({
                     onBlur={() => void persistNow(undefined, true)}
                     placeholder={currentMeta.model_placeholder}
                     autoComplete="off"
-                    className="w-full rounded-lg border border-[#c5d1e0] bg-white px-3 py-2 font-mono text-[0.82rem] text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-[#0284c7] focus:outline-none"
+                    className={`${INPUT_CLASS} w-full bg-surface font-mono text-[0.82rem] placeholder:font-sans`}
                   />
-                  {currentMeta.id === 'agy' && (
-                    <span className="text-[0.72rem] text-slate-500">
+                  {currentMeta.id === 'agy' ? (
+                    <span className="text-[0.72rem] text-muted">
                       Informe só a família (ex: <code>gemini-4-neon</code>) ou deixe vazio para usar
                       o padrão do agy. O sufixo (<code>-low</code>, <code>-medium</code>,{' '}
                       <code>-high</code>) vem exclusivamente das opções de esforço abaixo.
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
-                {currentMeta.id === 'openai_api' && (
+                {currentMeta.id === 'openai_api' ? (
                   <div className="flex flex-col gap-1">
                     <label
                       htmlFor="settings-openai-base-url"
-                      className="text-[0.78rem] font-bold text-slate-800"
+                      className="text-[0.78rem] font-bold text-ink"
                     >
                       Base URL (OpenAI / OpenRouter / Ollama)
                     </label>
@@ -529,31 +492,31 @@ export function SettingsModal({
                       onBlur={() => void persistNow(undefined, true)}
                       placeholder="https://api.openai.com/v1"
                       autoComplete="off"
-                      className="w-full rounded-lg border border-[#c5d1e0] bg-white px-3 py-2 font-mono text-[0.82rem] text-slate-900 focus:border-[#0284c7] focus:outline-none"
+                      className={`${INPUT_CLASS} w-full bg-surface font-mono text-[0.82rem]`}
                     />
-                    <span className="text-[0.72rem] text-slate-500">
+                    <span className="text-[0.72rem] text-muted">
                       Deixe o padrão para OpenAI oficial ou aponte para um endpoint compatível (ex:{' '}
                       <code>http://localhost:11434/v1</code>).
                     </span>
                   </div>
-                )}
+                ) : null}
 
-                {(currentMeta.id === 'gemini_api' ||
-                  currentMeta.id === 'openai_api' ||
-                  currentMeta.id === 'anthropic_api') && (
+                {currentMeta.id === 'gemini_api' ||
+                currentMeta.id === 'openai_api' ||
+                currentMeta.id === 'anthropic_api' ? (
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor={`settings-${currentMeta.id}-key`}
-                        className="text-[0.78rem] font-bold text-slate-800"
+                        className="text-[0.78rem] font-bold text-ink"
                       >
                         Chave de API
                       </label>
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[0.69rem] font-bold ${
                           prefs.api_keys[currentMeta.id].configured
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            : 'border-amber-200 bg-amber-50 text-amber-700'
+                            ? 'border-ok-border bg-ok-soft text-ok'
+                            : 'border-warn-border bg-warn-soft text-warn'
                         }`}
                       >
                         {prefs.api_keys[currentMeta.id].configured
@@ -576,7 +539,11 @@ export function SettingsModal({
                         scheduleAutoSave(450);
                       }}
                       onBlur={() => {
-                        if (apiKeysDraft[currentMeta.id as 'gemini_api' | 'openai_api' | 'anthropic_api'].trim()) {
+                        if (
+                          apiKeysDraft[
+                            currentMeta.id as 'gemini_api' | 'openai_api' | 'anthropic_api'
+                          ].trim()
+                        ) {
                           void persistNow(undefined, true);
                         }
                       }}
@@ -586,9 +553,9 @@ export function SettingsModal({
                           : 'Cole sua chave de API aqui…'
                       }
                       autoComplete="new-password"
-                      className="w-full rounded-lg border border-[#c5d1e0] bg-white px-3 py-2 text-[0.82rem] text-slate-900 placeholder:text-slate-400 focus:border-[#0284c7] focus:outline-none"
+                      className={`${INPUT_CLASS} w-full bg-surface text-[0.82rem]`}
                     />
-                    {prefs.api_keys[currentMeta.id].source === 'ui' && (
+                    {prefs.api_keys[currentMeta.id].source === 'ui' ? (
                       <button
                         type="button"
                         onClick={() =>
@@ -599,42 +566,42 @@ export function SettingsModal({
                               | 'anthropic_api',
                           })
                         }
-                        className="mt-0.5 w-fit text-[0.74rem] font-semibold text-red-700 underline-offset-2 hover:underline"
+                        className="mt-0.5 w-fit text-[0.74rem] font-semibold text-danger hover:underline"
                       >
                         Remover chave salva na interface
                       </button>
-                    )}
-                    <span className="text-[0.72rem] text-slate-500">
+                    ) : null}
+                    <span className="text-[0.72rem] text-muted">
                       Salva apenas localmente em <code>preferences.json</code> (ignorado pelo Git)
                       ou via variável no <code>.env</code>.
                     </span>
                   </div>
-                )}
+                ) : null}
               </div>
-            )}
+            ) : null}
 
-            {aiError && (
+            {aiError ? (
               <div
                 role="alert"
-                className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[0.8rem] font-medium text-red-700"
+                className="mt-2 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-[0.8rem] font-medium text-danger"
               >
                 {aiError}
               </div>
-            )}
+            ) : null}
           </div>
 
           {/* 2. Pastas padrão */}
-          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4">
+          <div className="flex flex-col gap-3 border-b border-line pb-4">
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="settings-profile-dir" className="text-[0.82rem] font-bold text-slate-800">
+                <label htmlFor="settings-profile-dir" className="text-[0.82rem] font-bold text-ink">
                   Pasta do currículo base (origem)
                 </label>
                 <span
                   className={`rounded-full border px-2 py-0.5 text-[0.7rem] font-bold ${
                     prefs.profile_valid
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-red-200 bg-red-50 text-red-700'
+                      ? 'border-ok-border bg-ok-soft text-ok'
+                      : 'border-danger-border bg-danger-soft text-danger'
                   }`}
                 >
                   {prefs.profile_valid ? 'Válida' : 'Arquivos ausentes'}
@@ -652,13 +619,13 @@ export function SettingsModal({
                   onBlur={() => void persistNow(undefined, true)}
                   placeholder="/home/usuario/Documentos/curriculo"
                   autoComplete="off"
-                  className="min-w-0 flex-1 rounded-lg border border-[#c5d1e0] bg-[#f8fafc] px-3 py-2 font-mono text-[0.8rem] text-slate-900 focus:border-[#0284c7] focus:bg-white focus:outline-none"
+                  className={`${INPUT_CLASS} min-w-0 flex-1 font-mono text-[0.8rem]`}
                 />
                 <button
                   type="button"
                   onClick={() => void handlePickFolder('profile')}
                   disabled={pickingField !== null}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#c5d1e0] bg-white px-3 py-2 text-[0.78rem] font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  className={`${BTN_SECONDARY_CLASS} shrink-0 px-3 text-[0.78rem]`}
                 >
                   {pickingField === 'profile' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -668,7 +635,7 @@ export function SettingsModal({
                   Escolher pasta…
                 </button>
               </div>
-              <span className="text-[0.72rem] text-slate-500">
+              <span className="text-[0.72rem] text-muted">
                 Pasta contendo <code>curriculo/pt-br.md</code>, <code>curriculo/en.md</code> e{' '}
                 <code>experiencias/detalhes-e-metricas.md</code>.
               </span>
@@ -676,14 +643,14 @@ export function SettingsModal({
 
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="settings-pdf-dir" className="text-[0.82rem] font-bold text-slate-800">
+                <label htmlFor="settings-pdf-dir" className="text-[0.82rem] font-bold text-ink">
                   Pasta padrão para gerar PDFs (destino)
                 </label>
                 <span
                   className={`rounded-full border px-2 py-0.5 text-[0.7rem] font-bold ${
                     prefs.pdf_output_dir
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-amber-200 bg-amber-50 text-amber-700'
+                      ? 'border-ok-border bg-ok-soft text-ok'
+                      : 'border-warn-border bg-warn-soft text-warn'
                   }`}
                 >
                   {prefs.pdf_output_dir ? 'Configurada' : 'Não configurada'}
@@ -701,13 +668,13 @@ export function SettingsModal({
                   onBlur={() => void persistNow(undefined, true)}
                   placeholder="/home/usuario/Documentos/curriculos-pdf"
                   autoComplete="off"
-                  className="min-w-0 flex-1 rounded-lg border border-[#c5d1e0] bg-[#f8fafc] px-3 py-2 font-mono text-[0.8rem] text-slate-900 focus:border-[#0284c7] focus:bg-white focus:outline-none"
+                  className={`${INPUT_CLASS} min-w-0 flex-1 font-mono text-[0.8rem]`}
                 />
                 <button
                   type="button"
                   onClick={() => void handlePickFolder('pdf')}
                   disabled={pickingField !== null}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#c5d1e0] bg-white px-3 py-2 text-[0.78rem] font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  className={`${BTN_SECONDARY_CLASS} shrink-0 px-3 text-[0.78rem]`}
                 >
                   {pickingField === 'pdf' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -717,37 +684,37 @@ export function SettingsModal({
                   Escolher pasta…
                 </button>
               </div>
-              <span className="text-[0.72rem] text-slate-500">
+              <span className="text-[0.72rem] text-muted">
                 Os PDFs de currículo e cover letter gerados são salvos automaticamente nesta pasta.
               </span>
             </div>
 
-            {folderError && (
+            {folderError ? (
               <div
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[0.8rem] font-medium text-red-700"
+                className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-[0.8rem] font-medium text-danger"
               >
                 {folderError}
               </div>
-            )}
+            ) : null}
           </div>
 
           {/* 3. Esforço por etapa */}
           <div className="flex flex-col gap-4">
-            {!effortSupported && (
-              <p className="text-[0.75rem] text-slate-500">
+            {!effortSupported ? (
+              <p className="text-[0.75rem] text-muted">
                 O nível de esforço é usado nos CLIs locais (<code>agy</code>, <code>codex</code>,{' '}
                 <code>claude</code>) e em modelos de raciocínio da OpenAI (<code>o3</code>/
                 <code>o4</code>/<code>gpt-5</code>).
               </p>
-            )}
+            ) : null}
 
             <div>
               <div className="mb-2 flex items-baseline justify-between gap-2">
-                <span className="text-[0.85rem] font-bold text-slate-900">
+                <span className="text-[0.85rem] font-bold text-ink">
                   1. Análise de Score da Vaga
                 </span>
-                <span translate="no" className="font-mono text-[0.74rem] text-slate-500">
+                <span translate="no" className="font-mono text-[0.74rem] text-muted">
                   {prefs.score_model}
                 </span>
               </div>
@@ -764,14 +731,20 @@ export function SettingsModal({
                         setScoreEffort(item.value);
                         void persistNow({ scoreEffort: item.value });
                       }}
-                      className={`flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2.5 transition ${
+                      className={`flex flex-col items-center gap-0.5 rounded-lg border px-2 py-2.5 transition duration-150 ${
                         checked
-                          ? 'border-[#1e3a5f] bg-[#edf3fa] text-[#1e3a5f] shadow-[0_0_0_2px_rgba(30,58,95,0.12)]'
-                          : 'border-[#c5d1e0] bg-[#f8fafc] text-slate-700 hover:border-slate-400'
+                          ? 'border-ink bg-ink text-ground shadow-[0_1px_2px_rgba(42,43,46,0.14)]'
+                          : 'border-line-strong bg-ground text-ink hover:border-ink/40'
                       }`}
                     >
                       <span className="text-[0.84rem] font-bold">{item.label}</span>
-                      <span className="text-[0.7rem] text-slate-500">{item.scoreSub}</span>
+                      <span
+                        className={`text-[0.7rem] ${
+                          checked ? 'text-ground/80' : 'text-muted'
+                        }`}
+                      >
+                        {item.scoreSub}
+                      </span>
                     </button>
                   );
                 })}
@@ -780,10 +753,10 @@ export function SettingsModal({
 
             <div>
               <div className="mb-2 flex items-baseline justify-between gap-2">
-                <span className="text-[0.85rem] font-bold text-slate-900">
+                <span className="text-[0.85rem] font-bold text-ink">
                   2. Currículo + Cover Letter
                 </span>
-                <span translate="no" className="font-mono text-[0.74rem] text-slate-500">
+                <span translate="no" className="font-mono text-[0.74rem] text-muted">
                   {prefs.tailor_model}
                 </span>
               </div>
@@ -800,14 +773,20 @@ export function SettingsModal({
                         setTailorEffort(item.value);
                         void persistNow({ tailorEffort: item.value });
                       }}
-                      className={`flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2.5 transition ${
+                      className={`flex flex-col items-center gap-0.5 rounded-lg border px-2 py-2.5 transition duration-150 ${
                         checked
-                          ? 'border-[#1e3a5f] bg-[#edf3fa] text-[#1e3a5f] shadow-[0_0_0_2px_rgba(30,58,95,0.12)]'
-                          : 'border-[#c5d1e0] bg-[#f8fafc] text-slate-700 hover:border-slate-400'
+                          ? 'border-ink bg-ink text-ground shadow-[0_1px_2px_rgba(42,43,46,0.14)]'
+                          : 'border-line-strong bg-ground text-ink hover:border-ink/40'
                       }`}
                     >
                       <span className="text-[0.84rem] font-bold">{item.label}</span>
-                      <span className="text-[0.7rem] text-slate-500">{item.tailorSub}</span>
+                      <span
+                        className={`text-[0.7rem] ${
+                          checked ? 'text-ground/80' : 'text-muted'
+                        }`}
+                      >
+                        {item.tailorSub}
+                      </span>
                     </button>
                   );
                 })}
@@ -816,17 +795,17 @@ export function SettingsModal({
           </div>
 
           {/* 4. Cota (somente quando agy está selecionado) */}
-          {selectedProvider === 'agy' && (
-            <div className="border-t border-slate-100 pt-4">
+          {selectedProvider === 'agy' ? (
+            <div className="border-t border-line pt-4">
               <div className="mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-[0.85rem] font-bold text-slate-900">
+                <span className="text-[0.85rem] font-bold text-ink">
                   Cota disponível na conta (<span translate="no">agy</span>)
                 </span>
                 <button
                   type="button"
                   onClick={() => onRefreshUsage(true)}
                   disabled={usageLoading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#c5d1e0] bg-white px-2.5 py-1 text-[0.74rem] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                  className={`${BTN_SECONDARY_CLASS} px-2.5 py-1 text-[0.74rem]`}
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${usageLoading ? 'animate-spin' : ''}`}
@@ -835,16 +814,16 @@ export function SettingsModal({
                   {usageLoading ? 'Atualizando…' : 'Atualizar cota'}
                 </button>
               </div>
-              <div aria-live="polite" className="flex flex-col gap-3 text-[0.8rem] text-slate-600">
+              <div aria-live="polite" className="flex flex-col gap-3 text-[0.8rem] text-muted">
                 {usageError ? (
                   <span>{usageError}</span>
                 ) : usage?.groups?.length ? (
                   usage.groups.map((g) => (
                     <div
                       key={g.name}
-                      className="rounded-xl border border-[#dbe3ee] bg-[#f8fafc] p-3"
+                      className="rounded-lg border border-line bg-ground p-3"
                     >
-                      <div translate="no" className="mb-2 text-[0.78rem] font-bold text-slate-800">
+                      <div translate="no" className="mb-2 text-[0.78rem] font-bold text-ink">
                         {g.name}
                       </div>
                       <div className="flex flex-col gap-2">
@@ -855,13 +834,13 @@ export function SettingsModal({
                               <div className="mb-1 flex items-center justify-between gap-2 text-[0.75rem]">
                                 <span>
                                   {b.label}{' '}
-                                  {reset && <span className="text-slate-400">({reset})</span>}
+                                  {reset ? <span className="text-muted-soft">({reset})</span> : null}
                                 </span>
-                                <strong className="tabular text-slate-800">
+                                <strong className="font-measure text-ink">
                                   {b.remaining_percent}%
                                 </strong>
                               </div>
-                              <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+                              <div className="h-1.5 overflow-hidden rounded-full bg-track">
                                 <div
                                   className={`h-full rounded-full ${quotaFillClass(
                                     b.remaining_percent
@@ -880,16 +859,23 @@ export function SettingsModal({
                 )}
               </div>
             </div>
-          )}
+          ) : null}
 
           {/* Rodapé minimalista só com status de auto-save (fecha por X, clique fora ou Esc) */}
-          <div className="border-t border-slate-100 pt-3">
-            <span role="status" aria-live="polite" className={`text-[0.78rem] ${statusToneClass}`}>
-              {saveStatus.text}
+          <div className="border-t border-line pt-3">
+            <span
+              role="status"
+              aria-live="polite"
+              className={`inline-flex items-center gap-1.5 text-[0.78rem] ${statusToneClass}`}
+            >
+              {saveStatus.tone === 'saved' ? (
+                <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+              ) : null}
+              <span>{saveStatus.text}</span>
             </span>
           </div>
         </form>
-      )}
+      ) : null}
     </dialog>
   );
 }

@@ -465,24 +465,51 @@ async def api_events(request: Request, once: int = 0) -> StreamingResponse:
     """
 
     async def event_stream():
-        initial = json.dumps(_build_status_payload(), ensure_ascii=False)
-        yield f"event: status\ndata: {initial}\n\n"
         if once:
+            initial = json.dumps(
+                await asyncio.to_thread(_build_status_payload), ensure_ascii=False
+            )
+            yield f"event: status\ndata: {initial}\n\n"
             return
 
+        # Assina ANTES de ler o snapshot inicial para nunca perder eventos publicados nesse intervalo
         loop = asyncio.get_running_loop()
         token = event_hub.subscribe(loop)
         _, queue = token
         try:
+            yield "retry: 2000\n\n"
+            sent_version = event_hub.version
+            initial = json.dumps(
+                await asyncio.to_thread(_build_status_payload), ensure_ascii=False
+            )
+            yield f"event: status\ndata: {initial}\n\n"
+
             while True:
                 if await request.is_disconnected():
                     break
+                # Se houve publish enquanto serializávamos o snapshot anterior, emite imediatamente
+                if event_hub.version > sent_version:
+                    while not queue.empty():
+                        try:
+                            queue.get_nowait()
+                        except asyncio.QueueEmpty:
+                            break
+                    sent_version = event_hub.version
+                    payload = json.dumps(
+                        await asyncio.to_thread(_build_status_payload), ensure_ascii=False
+                    )
+                    yield f"event: status\ndata: {payload}\n\n"
+                    continue
+
                 try:
                     await asyncio.wait_for(queue.get(), timeout=15.0)
-                    payload = json.dumps(_build_status_payload(), ensure_ascii=False)
+                    sent_version = event_hub.version
+                    payload = json.dumps(
+                        await asyncio.to_thread(_build_status_payload), ensure_ascii=False
+                    )
                     yield f"event: status\ndata: {payload}\n\n"
                 except asyncio.TimeoutError:
-                    yield ": keepalive\n\n"
+                    yield "event: ping\ndata: {}\n\n"
         except asyncio.CancelledError:
             pass
         finally:
@@ -492,7 +519,7 @@ async def api_events(request: Request, once: int = 0) -> StreamingResponse:
         event_stream(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control": "no-cache",
+            "Cache-Control": "no-cache, no-transform",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },

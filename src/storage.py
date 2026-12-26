@@ -256,7 +256,7 @@ def create_pending_run(
             "label": label,
             "empresa_informada": empresa_clean,
             "created_at": now.strftime("%d/%m/%Y %H:%M"),
-            "updated_at": str(int(time.time())),
+            "updated_at": str(int(time.time() * 1000)),
             "status": "queued",
             "progress_percent": 5,
             "progress_message": "Na fila aguardando início...",
@@ -301,7 +301,7 @@ def create_run(vaga_texto: str, analise: AnaliseVaga, settings: Settings) -> str
             "run_id": run_id,
             "label": analise.cargo,
             "created_at": now.strftime("%d/%m/%Y %H:%M"),
-            "updated_at": str(int(time.time())),
+            "updated_at": str(int(time.time() * 1000)),
             "status": "ready",
             "progress_percent": 100,
             "progress_message": "Concluído",
@@ -336,7 +336,7 @@ def set_run_status(
         return
     meta = _read_meta(folder)
     meta["status"] = status
-    meta["updated_at"] = str(int(time.time()))
+    meta["updated_at"] = str(int(time.time() * 1000))
     if progress_percent is not None:
         meta["progress_percent"] = max(0, min(100, int(progress_percent)))
     if progress_message is not None:
@@ -361,7 +361,7 @@ def update_job_text(run_id: str, vaga_texto: str, settings: Settings) -> None:
     meta = _read_meta(folder)
     if not (folder / "analise.json").exists():
         meta["label"] = _extract_label(vaga_texto)
-    meta["updated_at"] = str(int(time.time()))
+    meta["updated_at"] = str(int(time.time() * 1000))
     _write_meta(folder, meta)
     _sync_folder_to_db(folder, settings)
     event_hub.publish()
@@ -378,7 +378,7 @@ def update_analysis(run_id: str, analise: AnaliseVaga, settings: Settings) -> No
     meta["progress_message"] = "Análise concluída"
     meta["started_at"] = None
     meta["error_message"] = None
-    meta["updated_at"] = str(int(time.time()))
+    meta["updated_at"] = str(int(time.time() * 1000))
     _write_meta(folder, meta)
     _sync_folder_to_db(folder, settings)
     event_hub.publish()
@@ -417,7 +417,7 @@ def save_resume_data(
     meta["progress_message"] = "Currículo e Cover Letter prontos"
     meta["started_at"] = None
     meta["error_message"] = None
-    meta["updated_at"] = str(int(time.time()))
+    meta["updated_at"] = str(int(time.time() * 1000))
     _write_meta(folder, meta)
     _sync_folder_to_db(folder, settings)
     event_hub.publish()
@@ -436,7 +436,7 @@ def set_exported_cover_pdf(
         return
     meta = _read_meta(folder)
     meta["exported_cover_pdf_path"] = str(exported_path)
-    meta["updated_at"] = str(int(time.time()))
+    meta["updated_at"] = str(int(time.time() * 1000))
     _write_meta(folder, meta)
     _sync_folder_to_db(folder, settings)
     event_hub.publish()
@@ -485,7 +485,7 @@ def update_application_tracking(
         meta["application_notes"] = application_notes.strip()[:2000]
         meta["application_updated_at"] = now_br
 
-    meta["updated_at"] = str(int(time.time()))
+    meta["updated_at"] = str(int(time.time() * 1000))
     _write_meta(folder, meta)
     _sync_folder_to_db(folder, settings)
     event_hub.publish()

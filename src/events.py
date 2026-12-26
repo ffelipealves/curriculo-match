@@ -15,6 +15,11 @@ class EventHub:
         self._version = 0
         self._subscribers: set[tuple[asyncio.AbstractEventLoop, asyncio.Queue[int]]] = set()
 
+    @property
+    def version(self) -> int:
+        with self._lock:
+            return self._version
+
     def subscribe(
         self, loop: asyncio.AbstractEventLoop
     ) -> tuple[asyncio.AbstractEventLoop, asyncio.Queue[int]]:

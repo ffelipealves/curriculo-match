@@ -27,6 +27,15 @@ import {
   type RunDetail,
   type TabId,
 } from '../types';
+import { AtsMeasureBar, CriterionMeasureCard, HeroMeasureTape } from './MeasureTape';
+import {
+  BTN_DANGER_CLASS,
+  BTN_PRIMARY_CLASS,
+  BTN_SECONDARY_CLASS,
+  INPUT_CLASS,
+  PANEL_CLASS,
+  verdictMeta,
+} from './ui';
 
 interface RunDetailViewProps {
   run: RunDetail;
@@ -80,26 +89,26 @@ function LiveProgressBox({
   return (
     <div
       aria-live="polite"
-      className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4"
+      className="mt-4 rounded-lg border border-indigo-border bg-indigo-soft/75 p-4"
     >
-      <div className="mb-2 flex items-center justify-between gap-2 text-[0.86rem] font-bold text-[#1e3a5f]">
+      <div className="mb-2 flex items-center justify-between gap-2 text-[0.86rem] font-bold text-ink">
         <span className="inline-flex items-center gap-2">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#0284c7]" aria-hidden="true" />
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand" aria-hidden="true" />
           <span>{message || 'Processando com a IA…'}</span>
         </span>
-        <span className="tabular text-[#0284c7]">{percent}%</span>
+        <span className="font-measure text-indigo-ink">{percent}%</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-blue-100">
+      <div className="measure-tape-mini">
         <div
-          className="h-full rounded-full bg-[#0284c7] transition-all duration-300"
+          className="measure-tape-mini-fill measure-tape-mini-fill-high"
           style={{ width: `${Math.max(4, percent)}%` }}
         />
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[0.76rem] text-slate-600">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[0.76rem] text-muted">
         <span>{footnote}</span>
         <span>
           Tempo decorrido:{' '}
-          <strong className="tabular text-slate-800">{formatElapsed(elapsedSec)}</strong>
+          <strong className="font-measure text-ink">{formatElapsed(elapsedSec)}</strong>
         </span>
       </div>
     </div>
@@ -329,32 +338,32 @@ export function RunDetailView({
   if (!run.analise) {
     return (
       <div className="flex flex-col gap-5">
-        <section className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
+        <section className={`${PANEL_CLASS} p-6`}>
           <div className="flex flex-col gap-2">
-            <h2 className="text-[1.25rem] font-extrabold tracking-tight text-slate-900">
+            <h1 className="text-balance text-[1.45rem] font-extrabold tracking-tight text-ink">
               {run.label}
-            </h2>
-            {run.empresa_informada && (
-              <div className="text-[0.95rem] font-semibold text-slate-600">
+            </h1>
+            {run.empresa_informada ? (
+              <div className="text-[0.95rem] font-semibold text-muted">
                 {run.empresa_informada}
               </div>
-            )}
+            ) : null}
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {run.is_busy ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[0.76rem] font-bold text-blue-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-border bg-indigo-soft px-2.5 py-0.5 text-[0.76rem] font-bold text-indigo-ink">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   {run.status === 'queued' ? 'Na fila' : 'Analisando vaga…'}
                 </span>
               ) : (
-                <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[0.76rem] font-bold text-red-700">
+                <span className="inline-flex items-center rounded-full border border-danger-border bg-danger-soft px-2.5 py-0.5 text-[0.76rem] font-bold text-danger">
                   Erro na análise
                 </span>
               )}
-              {run.created_at && (
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[0.76rem] font-semibold text-slate-600">
+              {run.created_at ? (
+                <span className="tabular text-[0.78rem] font-medium text-muted">
                   {run.created_at}
                 </span>
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -368,20 +377,20 @@ export function RunDetailView({
             />
           ) : (
             <>
-              {run.error_message && (
+              {run.error_message ? (
                 <div
                   role="alert"
-                  className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[0.86rem] text-red-800"
+                  className="mt-4 rounded-lg border border-danger-border bg-danger-soft px-4 py-3 text-[0.86rem] text-danger"
                 >
                   <strong>Falha na análise:</strong> {run.error_message}
                 </div>
-              )}
+              ) : null}
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => void handleRetry()}
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2 text-[0.86rem] font-bold text-white transition hover:bg-[#152b47] disabled:opacity-50"
+                  className={BTN_PRIMARY_CLASS}
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   Tentar novamente
@@ -389,7 +398,7 @@ export function RunDetailView({
                 <button
                   type="button"
                   onClick={() => onRequestDelete(run)}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-[0.84rem] font-bold text-red-700 transition hover:bg-red-50"
+                  className={`ml-auto ${BTN_DANGER_CLASS}`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                   Excluir
@@ -399,34 +408,34 @@ export function RunDetailView({
           )}
         </section>
 
-        <section className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
+        <section className={`${PANEL_CLASS} p-6`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[1rem] font-bold text-slate-900">Descrição da Vaga</h3>
-            {run.is_busy && (
-              <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[0.74rem] font-semibold text-slate-600">
+            <h3 className="text-[1.02rem] font-extrabold text-ink">Descrição da Vaga</h3>
+            {run.is_busy ? (
+              <span className="rounded-full border border-line bg-surface-tint px-2.5 py-0.5 text-[0.74rem] font-semibold text-muted">
                 Edição bloqueada durante processamento
               </span>
-            )}
+            ) : null}
           </div>
           <textarea
             value={jobDraft}
             onChange={(e) => setJobDraft(e.target.value)}
             readOnly={run.is_busy}
             aria-label="Descrição da vaga"
-            className="min-h-[240px] w-full resize-y rounded-xl border border-[#c5d1e0] bg-[#f8fafc] p-4 text-[0.88rem] leading-relaxed text-slate-800 focus:border-[#0284c7] focus:bg-white focus:outline-none read-only:opacity-75"
+            className={`${INPUT_CLASS} min-h-[240px] w-full resize-y p-4 text-[0.88rem] leading-relaxed read-only:opacity-75`}
           />
-          {!run.is_busy && (
+          {!run.is_busy ? (
             <div className="mt-3">
               <button
                 type="button"
                 onClick={() => void handleUpdateJob('reanalyze')}
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2 text-[0.86rem] font-bold text-white transition hover:bg-[#152b47] disabled:opacity-50"
+                className={BTN_PRIMARY_CLASS}
               >
                 Salvar e Analisar Novamente
               </button>
             </div>
-          )}
+          ) : null}
         </section>
       </div>
     );
@@ -434,26 +443,7 @@ export function RunDetailView({
 
   // --- Estado 2: análise concluída ---
   const a = run.analise;
-  const circumference = 226.19;
-  const dashOffset = circumference * (1 - a.nota_geral / 100);
-  const verdictStyles =
-    a.veredito === 'forte'
-      ? {
-          badge: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-          stroke: '#15803d',
-          label: 'Forte aderência',
-        }
-      : a.veredito === 'medio'
-        ? {
-            badge: 'border-amber-200 bg-amber-50 text-amber-700',
-            stroke: '#b45309',
-            label: 'Aderência média',
-          }
-        : {
-            badge: 'border-red-200 bg-red-50 text-red-700',
-            stroke: '#b91c1c',
-            label: 'Baixa aderência',
-          };
+  const verdict = verdictMeta(a.veredito);
 
   const tabs: { id: TabId; label: string; pill?: string }[] = [
     { id: 'score', label: 'Score & Critérios', pill: String(a.criterios.length) },
@@ -487,92 +477,73 @@ export function RunDetailView({
 
   return (
     <div className="flex flex-col gap-5">
-      {run.status === 'error' && run.error_message && (
+      {run.status === 'error' && run.error_message ? (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[0.86rem] text-red-800"
+          className="rounded-lg border border-danger-border bg-danger-soft px-4 py-3 text-[0.86rem] text-danger"
         >
           <strong>Falha no último processamento:</strong> {run.error_message}
         </div>
-      )}
+      ) : null}
 
-      {/* Cabeçalho e Resumo do Score */}
-      <section className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* Cabeçalho da Vaga + Fita Métrica Sob Medida */}
+      <section className={`${PANEL_CLASS} p-5 sm:p-7`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[1.35rem] font-extrabold leading-snug tracking-tight text-slate-900">
+            <h1 className="text-balance text-[1.45rem] font-extrabold leading-tight tracking-tight text-ink sm:text-[1.65rem]">
               {a.cargo}
-            </h2>
-            <div className="mt-0.5 text-[0.98rem] font-semibold text-slate-600">{a.empresa}</div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.88rem] text-muted">
+              <span className="font-bold text-ink">{a.empresa}</span>
               <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.76rem] font-bold ${verdictStyles.badge}`}
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.74rem] font-bold ${verdict.badgeClass}`}
               >
-                {verdictStyles.label}
+                {verdict.label}
               </span>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[0.76rem] font-semibold text-slate-600">
+              <span className="text-[0.8rem] font-medium text-muted">
                 Idioma: {a.idioma_vaga.toUpperCase()}
               </span>
-              {run.created_at && (
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[0.76rem] font-semibold text-slate-600">
-                  {run.created_at}
+              {run.created_at ? (
+                <span className="tabular text-[0.8rem] font-medium text-muted">
+                  · {run.created_at}
                 </span>
-              )}
+              ) : null}
             </div>
           </div>
 
           <div
             aria-label={`Score ${a.nota_geral} de 100`}
-            className="relative flex h-[84px] w-[84px] shrink-0 items-center justify-center"
+            className="font-measure flex shrink-0 items-baseline gap-0.5"
           >
-            <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90" aria-hidden="true">
-              <circle
-                cx="42"
-                cy="42"
-                r="36"
-                fill="none"
-                stroke="#e2e8f0"
-                strokeWidth="7"
-              />
-              <circle
-                cx="42"
-                cy="42"
-                r="36"
-                fill="none"
-                stroke={verdictStyles.stroke}
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={dashOffset}
-              />
-            </svg>
-            <div className="tabular absolute inset-0 flex flex-col items-center justify-center leading-none">
-              <span className="text-[1.4rem] font-extrabold text-slate-900">{a.nota_geral}</span>
-              <span className="mt-0.5 text-[0.68rem] font-semibold text-slate-500">/100</span>
-            </div>
+            <span className="text-[2.25rem] font-bold leading-none tracking-tight text-ink sm:text-[2.5rem]">
+              {a.nota_geral}
+            </span>
+            <span className="text-[0.9rem] font-semibold text-muted">/100</span>
           </div>
         </div>
 
-        <p className="mt-4 max-w-3xl text-[0.93rem] leading-relaxed text-slate-700">
+        <HeroMeasureTape score={a.nota_geral} veredito={a.veredito} />
+
+        <p className="mt-4 max-w-[70ch] text-[0.92rem] leading-relaxed text-muted">
           {a.resumo_veredito}
         </p>
 
-        {/* Status da Candidatura (funil rápido 1 clique) */}
-        <div className="mt-4 rounded-xl border border-[#dbe3ee] bg-[#f8fafc] p-3.5">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[0.78rem] font-bold text-slate-700">
+        {/* Status da Candidatura (faixa integrada sem cartão aninhado) */}
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[0.8rem] font-bold text-ink">
               Status da Candidatura
             </span>
-            <div className="flex flex-wrap items-center gap-3 text-[0.74rem] text-slate-500">
-              {run.applied_at && (
+            <div className="flex flex-wrap items-center gap-3 text-[0.76rem] text-muted">
+              {run.applied_at ? (
                 <span>
-                  Aplicada em <strong className="text-slate-700">{run.applied_at}</strong>
+                  Aplicada em <strong className="tabular text-ink">{run.applied_at}</strong>
                 </span>
-              )}
+              ) : null}
               <button
                 type="button"
                 onClick={() => setNotesOpen((v) => !v)}
-                className="inline-flex items-center gap-1 font-semibold text-[#1e3a5f] hover:underline"
+                className="inline-flex items-center gap-1 font-bold text-indigo-ink hover:underline"
               >
                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Link e anotações
@@ -600,10 +571,10 @@ export function RunDetailView({
                   aria-pressed={isActive}
                   disabled={savingApp}
                   onClick={() => void handleApplicationStatusClick(statusKey)}
-                  className={`rounded-full border px-3 py-1 text-[0.76rem] font-bold transition disabled:opacity-60 ${
+                  className={`rounded-full border px-3 py-1 text-[0.76rem] font-bold transition duration-150 disabled:opacity-60 ${
                     isActive
                       ? meta.activeBtnClass
-                      : 'border-[#c5d1e0] bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+                      : 'border-line-strong bg-ground text-ink hover:border-ink/40 hover:bg-rail'
                   }`}
                 >
                   {meta.label}
@@ -612,12 +583,12 @@ export function RunDetailView({
             })}
           </div>
 
-          {notesOpen && (
-            <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-[#dbe3ee] pt-3 sm:grid-cols-2">
+          {notesOpen ? (
+            <div className="mt-3 grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
                 <label
                   htmlFor="app-url-input"
-                  className="text-[0.74rem] font-bold text-slate-700"
+                  className="text-[0.74rem] font-bold text-ink"
                 >
                   Link da vaga (opcional)
                 </label>
@@ -629,26 +600,26 @@ export function RunDetailView({
                     onChange={(e) => setAppUrlDraft(e.target.value)}
                     onBlur={() => void handleSaveApplicationMeta()}
                     placeholder="https://www.linkedin.com/jobs/view/..."
-                    className="min-w-0 flex-1 rounded-lg border border-[#c5d1e0] bg-white px-2.5 py-1.5 text-[0.8rem] text-slate-900 placeholder:text-slate-400 focus:border-[#0284c7] focus:outline-none"
+                    className={`${INPUT_CLASS} min-w-0 flex-1 px-2.5 py-1.5 text-[0.8rem]`}
                   />
-                  {appUrlDraft.trim().startsWith('http') && (
+                  {appUrlDraft.trim().startsWith('http') ? (
                     <a
                       href={appUrlDraft.trim()}
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Abrir link da vaga"
-                      className="inline-flex items-center justify-center rounded-lg border border-[#c5d1e0] bg-white px-2.5 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                      className="inline-flex items-center justify-center rounded-lg border border-line-strong bg-ground px-2.5 text-muted transition hover:border-ink/40 hover:text-ink"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
-                  )}
+                  ) : null}
                 </div>
               </div>
 
               <div className="flex flex-col gap-1">
                 <label
                   htmlFor="app-notes-input"
-                  className="text-[0.74rem] font-bold text-slate-700"
+                  className="text-[0.74rem] font-bold text-ink"
                 >
                   Anotações (recrutador, etapa, feedback…)
                 </label>
@@ -665,14 +636,14 @@ export function RunDetailView({
                     }
                   }}
                   placeholder="Ex: Entrevista técnica marcada para quinta às 15h"
-                  className="w-full rounded-lg border border-[#c5d1e0] bg-white px-2.5 py-1.5 text-[0.8rem] text-slate-900 placeholder:text-slate-400 focus:border-[#0284c7] focus:outline-none"
+                  className={`${INPUT_CLASS} w-full px-2.5 py-1.5 text-[0.8rem]`}
                 />
               </div>
             </div>
-          )}
+          ) : null}
         </div>
 
-        {run.is_busy && (
+        {run.is_busy ? (
           <LiveProgressBox
             message={run.progress_message}
             percent={run.progress_percent}
@@ -680,15 +651,15 @@ export function RunDetailView({
             serverClockOffsetMs={serverClockOffsetMs}
             footnote="Alteração e exclusão ficam bloqueadas até a IA concluir. Você pode trocar de aba ou abrir outra vaga normalmente."
           />
-        )}
+        ) : null}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4">
+        <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-line pt-4">
           <button
             type="button"
             onClick={handleGenerateClick}
             disabled={run.is_busy || submitting}
             title={run.is_busy ? 'Aguarde o processamento atual terminar' : undefined}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-[0.88rem] font-bold text-white transition hover:bg-[#152b47] disabled:cursor-not-allowed disabled:opacity-50"
+            className={`${BTN_PRIMARY_CLASS} py-2.5 text-[0.88rem]`}
           >
             <FileText className="h-4 w-4" aria-hidden="true" />
             {run.has_resume
@@ -696,11 +667,11 @@ export function RunDetailView({
               : 'Gerar Currículo + Cover Letter'}
           </button>
 
-          {run.has_resume && run.status !== 'generating' && (
+          {run.has_resume && run.status !== 'generating' ? (
             <>
               <a
                 href={`/runs/${run.run_id}/pdf`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#c5d1e0] bg-white px-3.5 py-2.5 text-[0.86rem] font-bold text-slate-700 transition hover:bg-slate-50"
+                className={`${BTN_SECONDARY_CLASS} py-2.5`}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Baixar PDF
@@ -709,31 +680,31 @@ export function RunDetailView({
                 href={`/runs/${run.run_id}/preview`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#c5d1e0] bg-white px-3.5 py-2.5 text-[0.86rem] font-bold text-slate-700 transition hover:bg-slate-50"
+                className={`${BTN_SECONDARY_CLASS} py-2.5`}
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 Abrir HTML
               </a>
-              {run.pdf_pages !== null && (
+              {run.pdf_pages !== null ? (
                 <span
-                  className={`rounded-full border px-2.5 py-1 text-[0.75rem] font-bold ${
+                  className={`tabular rounded-full border px-2.5 py-1 text-[0.74rem] font-bold ${
                     run.pdf_pages === 1
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-amber-200 bg-amber-50 text-amber-700'
+                      ? 'border-ok-border bg-ok-soft text-ok'
+                      : 'border-warn-border bg-warn-soft text-warn'
                   }`}
                 >
                   {run.pdf_pages} {run.pdf_pages === 1 ? 'página' : 'páginas'}
                 </span>
-              )}
+              ) : null}
             </>
-          )}
+          ) : null}
 
           <button
             type="button"
             onClick={() => onRequestDelete(run)}
             disabled={run.is_busy}
             title={run.is_busy ? 'Aguarde o processamento atual terminar' : undefined}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-[0.84rem] font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className={`ml-auto ${BTN_DANGER_CLASS} py-2.5`}
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             Excluir
@@ -741,11 +712,11 @@ export function RunDetailView({
         </div>
       </section>
 
-      {/* Navegação por Abas */}
+      {/* Navegação por Abas — bandeja compacta no desktop e linha única rolável no mobile */}
       <nav
         role="tablist"
         aria-label="Seções da análise"
-        className="flex flex-wrap gap-1.5 rounded-2xl border border-[#dbe3ee] bg-white p-1.5 shadow-xs"
+        className="flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-line bg-rail p-1.5 lg:w-fit"
       >
         {tabs.map((t) => {
           const active = activeTab === t.id;
@@ -756,67 +727,62 @@ export function RunDetailView({
               role="tab"
               aria-selected={active}
               onClick={() => onTabChange(t.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[0.84rem] font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[0.84rem] font-bold transition duration-150 ${
                 active
-                  ? 'bg-[#1e3a5f] text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-ink text-ground shadow-[0_1px_2px_rgba(42,43,46,0.16)]'
+                  : 'text-muted hover:bg-surface/80 hover:text-ink'
               }`}
             >
               <span>{t.label}</span>
-              {t.pill && (
+              {t.pill ? (
                 <span
                   className={`tabular rounded-full px-2 py-0.5 text-[0.7rem] font-bold ${
-                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    active ? 'bg-ground/15 text-ground' : 'bg-surface text-muted'
                   }`}
                 >
                   {t.pill}
                 </span>
-              )}
+              ) : null}
             </button>
           );
         })}
       </nav>
 
-      {/* Aba 1: Score & Critérios */}
-      {activeTab === 'score' && (
-        <section role="tabpanel" className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
-          <h3 className="mb-4 text-[1.05rem] font-extrabold text-slate-900">
-            Detalhamento do Score
-          </h3>
+      {/* Aba 1: Score & Critérios (grade direta sobre o fundo sem cartões aninhados) */}
+      {activeTab === 'score' ? (
+        <section role="tabpanel" className="pt-1">
+          <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+            <h2 className="text-[1.08rem] font-extrabold text-ink">
+              Detalhamento do Score
+            </h2>
+            <span className="text-[0.76rem] text-muted">
+              Medidas por critério · <span className="font-measure">0–100</span>
+            </span>
+          </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {a.criterios.map((c) => (
-              <div
+              <CriterionMeasureCard
                 key={c.nome}
-                className="rounded-xl border border-[#dbe3ee] bg-[#f8fafc] p-4"
-              >
-                <div className="mb-2 flex items-baseline justify-between gap-2 text-[0.9rem] font-bold text-slate-900">
-                  <span>{c.nome}</span>
-                  <span className="tabular text-[#1e3a5f]">{c.nota}/100</span>
-                </div>
-                <div className="mb-2.5 h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
-                  <div
-                    className="h-full rounded-full bg-[#1e3a5f]"
-                    style={{ width: `${c.nota}%` }}
-                  />
-                </div>
-                <p className="text-[0.85rem] leading-relaxed text-slate-600">{c.justificativa}</p>
-              </div>
+                name={c.nome}
+                score={c.nota}
+                justification={c.justificativa}
+              />
             ))}
           </div>
         </section>
-      )}
+      ) : null}
 
       {/* Aba 2: Pontos Fortes, Gaps & ATS */}
-      {activeTab === 'gaps' && (
-        <section role="tabpanel" className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
+      {activeTab === 'gaps' ? (
+        <section role="tabpanel" className={`${PANEL_CLASS} p-6`}>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
-              <h3 className="mb-3 text-[1.02rem] font-extrabold text-slate-900">Pontos Fortes</h3>
+              <h3 className="mb-3 text-[1.02rem] font-extrabold text-ink">Pontos Fortes</h3>
               <ul className="flex flex-col gap-2.5">
                 {a.pontos_fortes.map((item, i) => (
-                  <li key={i} className="flex items-start gap-2.5 text-[0.88rem] text-slate-700">
+                  <li key={i} className="flex items-start gap-2.5 text-[0.88rem] leading-relaxed text-ink">
                     <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-ok"
                       strokeWidth={2.6}
                       aria-hidden="true"
                     />
@@ -827,15 +793,15 @@ export function RunDetailView({
             </div>
 
             <div>
-              <h3 className="mb-3 text-[1.02rem] font-extrabold text-slate-900">
+              <h3 className="mb-3 text-[1.02rem] font-extrabold text-ink">
                 Gaps e Pontos de Atenção
               </h3>
               {a.gaps.length > 0 ? (
                 <ul className="flex flex-col gap-2.5">
                   {a.gaps.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2.5 text-[0.88rem] text-slate-700">
+                    <li key={i} className="flex items-start gap-2.5 text-[0.88rem] leading-relaxed text-ink">
                       <AlertCircle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-warn"
                         aria-hidden="true"
                       />
                       <span>{item}</span>
@@ -843,29 +809,30 @@ export function RunDetailView({
                   ))}
                 </ul>
               ) : (
-                <p className="text-[0.88rem] text-slate-500">Nenhum gap relevante identificado.</p>
+                <p className="text-[0.88rem] text-muted">Nenhum gap relevante identificado.</p>
               )}
             </div>
           </div>
 
-          <div className="mt-6 border-t border-slate-100 pt-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[0.86rem] font-extrabold text-slate-800">
+          <div className="mt-6 border-t border-line pt-5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[0.88rem] font-extrabold text-ink">
                 Palavras-chave ATS da vaga
               </span>
-              {run.ats_coverage && (
+              {run.ats_coverage ? (
                 <span
-                  className={`tabular rounded-full border px-2.5 py-0.5 text-[0.76rem] font-bold ${
+                  className={`font-measure rounded-full border px-2.5 py-0.5 text-[0.75rem] font-bold ${
                     run.ats_coverage.percent >= 70
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-amber-200 bg-amber-50 text-amber-700'
+                      ? 'border-ok-border bg-ok-soft text-ok'
+                      : 'border-warn-border bg-warn-soft text-warn'
                   }`}
                 >
                   {run.ats_coverage.matched}/{run.ats_coverage.total} no currículo (
                   {run.ats_coverage.percent}%)
                 </span>
-              )}
+              ) : null}
             </div>
+            {run.ats_coverage ? <AtsMeasureBar percent={run.ats_coverage.percent} /> : null}
             <div className="flex flex-wrap gap-2">
               {run.ats_coverage
                 ? run.ats_coverage.keywords.map((kw) => (
@@ -878,18 +845,20 @@ export function RunDetailView({
                       }
                       className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[0.8rem] font-semibold ${
                         kw.matched
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                          : 'border-slate-200 bg-slate-50 text-slate-500'
+                          ? 'border-ok-border bg-ok-soft text-ok'
+                          : 'border-line bg-ground text-muted'
                       }`}
                     >
-                      {kw.matched && <Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />}
+                      {kw.matched ? (
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
+                      ) : null}
                       {kw.term}
                     </span>
                   ))
                 : a.palavras_chave_vaga.map((kw) => (
                     <span
                       key={kw}
-                      className="rounded-full border border-[#dbe3ee] bg-[#f8fafc] px-3 py-1 text-[0.8rem] font-semibold text-slate-700"
+                      className="rounded-full border border-line bg-ground px-3 py-1 text-[0.8rem] font-semibold text-ink"
                     >
                       {kw}
                     </span>
@@ -897,15 +866,15 @@ export function RunDetailView({
             </div>
           </div>
         </section>
-      )}
+      ) : null}
 
       {/* Aba 3: Currículo & PDF */}
-      {activeTab === 'curriculo' && (
-        <section role="tabpanel" className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
+      {activeTab === 'curriculo' ? (
+        <section role="tabpanel" className={`${PANEL_CLASS} p-6`}>
           {run.status === 'generating' ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center text-slate-600">
-              <Loader2 className="h-6 w-6 animate-spin text-[#1e3a5f]" aria-hidden="true" />
-              <p className="font-semibold text-slate-800">
+            <div className="flex flex-col items-center gap-2 py-12 text-center text-muted">
+              <Loader2 className="h-6 w-6 animate-spin text-brand" aria-hidden="true" />
+              <p className="font-bold text-ink">
                 Gerando currículo adaptado, cover letter e PDF de 1 página…
               </p>
               <p className="text-[0.84rem]">
@@ -914,27 +883,27 @@ export function RunDetailView({
             </div>
           ) : run.has_resume && run.curriculo ? (
             <>
-              <h3 className="mb-3 text-[1.05rem] font-extrabold text-slate-900">
+              <h3 className="mb-3 text-[1.06rem] font-extrabold text-ink">
                 Currículo Adaptado ({run.curriculo.idioma.toUpperCase()})
               </h3>
 
-              {run.exported_pdf_path && (
+              {run.exported_pdf_path ? (
                 <div
                   translate="no"
-                  className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-[0.82rem] text-emerald-900"
+                  className="mb-4 rounded-lg border border-ok-border bg-ok-soft px-3.5 py-2.5 text-[0.82rem] text-ok"
                 >
                   <strong>PDF salvo na pasta padrão:</strong>{' '}
                   <code className="break-all font-mono text-[0.78rem]">
                     {run.exported_pdf_path}
                   </code>
                 </div>
-              )}
+              ) : null}
 
               <ul className="mb-5 flex flex-col gap-2">
                 {run.curriculo.notas_adaptacao.map((nota, i) => (
-                  <li key={i} className="flex items-start gap-2 text-[0.86rem] text-slate-700">
+                  <li key={i} className="flex items-start gap-2 text-[0.86rem] text-ink">
                     <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-ok"
                       strokeWidth={2.4}
                       aria-hidden="true"
                     />
@@ -943,24 +912,24 @@ export function RunDetailView({
                 ))}
               </ul>
 
-              <div className="overflow-hidden rounded-xl border border-[#dbe3ee] bg-slate-100 p-3 sm:p-5">
+              <div className="overflow-hidden rounded-xl border border-line bg-rail p-3 sm:p-5">
                 <iframe
                   src={`/runs/${run.run_id}/preview?v=${encodeURIComponent(run.updated_at)}`}
                   title="Preview do currículo adaptado"
-                  className="mx-auto h-[1080px] w-full max-w-[820px] rounded-lg border border-slate-200 bg-white shadow-sm"
+                  className="mx-auto h-[1080px] w-full max-w-[820px] rounded-lg border border-line bg-white shadow-[0_4px_18px_rgba(42,43,46,0.08)]"
                 />
               </div>
             </>
           ) : (
             <div className="flex flex-col items-center gap-4 py-12 text-center">
-              <p className="text-[0.92rem] text-slate-600">
+              <p className="text-[0.92rem] text-muted">
                 Você ainda não gerou o currículo e a cover letter adaptados para esta vaga.
               </p>
               <button
                 type="button"
                 onClick={handleGenerateClick}
                 disabled={run.is_busy || submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-[0.88rem] font-bold text-white transition hover:bg-[#152b47] disabled:opacity-50"
+                className={`${BTN_PRIMARY_CLASS} py-2.5 text-[0.88rem]`}
               >
                 <FileText className="h-4 w-4" aria-hidden="true" />
                 Gerar Currículo + Cover Letter
@@ -968,15 +937,15 @@ export function RunDetailView({
             </div>
           )}
         </section>
-      )}
+      ) : null}
 
       {/* Aba 4: Cover Letter */}
-      {activeTab === 'cover' && (
-        <section role="tabpanel" className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
+      {activeTab === 'cover' ? (
+        <section role="tabpanel" className={`${PANEL_CLASS} p-6`}>
           {run.status === 'generating' ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center text-slate-600">
-              <Loader2 className="h-6 w-6 animate-spin text-[#1e3a5f]" aria-hidden="true" />
-              <p className="font-semibold text-slate-800">
+            <div className="flex flex-col items-center gap-2 py-12 text-center text-muted">
+              <Loader2 className="h-6 w-6 animate-spin text-brand" aria-hidden="true" />
+              <p className="font-bold text-ink">
                 Gerando sua cover letter adaptada junto com o currículo…
               </p>
               <p className="text-[0.84rem]">
@@ -986,14 +955,14 @@ export function RunDetailView({
           ) : run.curriculo?.cover_letter ? (
             <>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
-                <h3 className="text-[1.05rem] font-extrabold text-slate-900">
+                <h3 className="text-[1.06rem] font-extrabold text-ink">
                   Cover Letter ({run.curriculo.idioma.toUpperCase()})
                 </h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void copyText(coverDraft, 'Cover Letter')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3.5 py-2 text-[0.82rem] font-bold text-white transition hover:bg-[#152b47]"
+                    className={`${BTN_PRIMARY_CLASS} px-3.5 text-[0.82rem]`}
                   >
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                     Copiar Cover Letter
@@ -1002,7 +971,7 @@ export function RunDetailView({
                     type="button"
                     onClick={handleDownloadCoverPdfClick}
                     disabled={run.is_busy || exportingCoverPdf}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#c5d1e0] bg-white px-3.5 py-2 text-[0.82rem] font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                    className={`${BTN_SECONDARY_CLASS} text-[0.82rem]`}
                   >
                     {exportingCoverPdf ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1013,54 +982,55 @@ export function RunDetailView({
                   </button>
                   <a
                     href={`/runs/${run.run_id}/cover-letter`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#c5d1e0] bg-white px-3.5 py-2 text-[0.82rem] font-bold text-slate-700 transition hover:bg-slate-50"
+                    className={`${BTN_SECONDARY_CLASS} text-[0.82rem]`}
                   >
                     Baixar .txt
                   </a>
                 </div>
               </div>
 
-              {run.curriculo.cover_letter_assunto && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dbe3ee] bg-[#f8fafc] px-4 py-2.5 text-[0.86rem]">
+              {run.curriculo.cover_letter_assunto ? (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-ground px-4 py-2.5 text-[0.86rem]">
                   <div>
-                    <strong className="text-slate-600">Assunto:</strong>{' '}
-                    <span className="text-slate-900">{run.curriculo.cover_letter_assunto}</span>
+                    <strong className="text-muted">Assunto:</strong>{' '}
+                    <span className="text-ink">{run.curriculo.cover_letter_assunto}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() =>
                       void copyText(run.curriculo?.cover_letter_assunto || '', 'Assunto')
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#c5d1e0] bg-white px-2.5 py-1 text-[0.76rem] font-bold text-slate-700 transition hover:bg-slate-50"
+                    className={`${BTN_SECONDARY_CLASS} px-2.5 py-1 text-[0.76rem]`}
                   >
                     <Copy className="h-3 w-3" aria-hidden="true" />
                     Copiar assunto
                   </button>
                 </div>
-              )}
+              ) : null}
 
               <textarea
                 value={coverDraft}
                 onChange={(e) => setCoverDraft(e.target.value)}
                 aria-label="Texto da Cover Letter"
-                className="min-h-[340px] w-full resize-y rounded-xl border border-[#c5d1e0] bg-[#f8fafc] p-4 text-[0.9rem] leading-relaxed text-slate-900 focus:border-[#0284c7] focus:bg-white focus:outline-none"
+                className={`${INPUT_CLASS} min-h-[340px] w-full resize-y p-4 text-[0.9rem] leading-relaxed`}
               />
-              <p className="mt-2 text-[0.78rem] text-slate-500">
+              <p className="mt-2 max-w-[72ch] text-[0.78rem] text-muted">
                 Ajuste qualquer frase acima se quiser antes de clicar em{' '}
-                <strong>Copiar Cover Letter</strong> ou <strong>Gerar PDF</strong> (suas edições são
-                salvas automaticamente no PDF).
+                <strong className="text-ink">Copiar Cover Letter</strong> ou{' '}
+                <strong className="text-ink">Gerar PDF</strong> (suas edições são salvas
+                automaticamente no PDF).
               </p>
             </>
           ) : (
             <div className="flex flex-col items-center gap-4 py-12 text-center">
-              <p className="text-[0.92rem] text-slate-600">
+              <p className="text-[0.92rem] text-muted">
                 A cover letter é gerada automaticamente junto com o currículo adaptado.
               </p>
               <button
                 type="button"
                 onClick={handleGenerateClick}
                 disabled={run.is_busy || submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-[0.88rem] font-bold text-white transition hover:bg-[#152b47] disabled:opacity-50"
+                className={`${BTN_PRIMARY_CLASS} py-2.5 text-[0.88rem]`}
               >
                 {run.has_resume
                   ? 'Regerar Currículo + Cover Letter'
@@ -1069,24 +1039,24 @@ export function RunDetailView({
             </div>
           )}
         </section>
-      )}
+      ) : null}
 
       {/* Aba 5: Descrição da Vaga */}
-      {activeTab === 'vaga' && (
-        <section role="tabpanel" className="rounded-2xl border border-[#dbe3ee] bg-white p-6 shadow-xs">
+      {activeTab === 'vaga' ? (
+        <section role="tabpanel" className={`${PANEL_CLASS} p-6`}>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[1.05rem] font-extrabold text-slate-900">Descrição da Vaga</h3>
+            <h3 className="text-[1.06rem] font-extrabold text-ink">Descrição da Vaga</h3>
             {run.is_busy ? (
-              <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[0.74rem] font-semibold text-slate-600">
+              <span className="rounded-full border border-line bg-surface-tint px-2.5 py-0.5 text-[0.74rem] font-semibold text-muted">
                 Edição bloqueada durante processamento
               </span>
             ) : isJobDirty ? (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[0.74rem] font-bold text-amber-700">
+              <span className="rounded-full border border-warn-border bg-warn-soft px-2.5 py-0.5 text-[0.74rem] font-bold text-warn">
                 Alterações não salvas
               </span>
             ) : null}
           </div>
-          <p className="mb-4 text-[0.86rem] text-slate-600">
+          <p className="mb-4 max-w-[72ch] text-[0.86rem] text-muted">
             Colou o texto errado ou pela metade? Edite abaixo para regerar o currículo ou reanalisar
             o score. Espaços extras e caracteres invisíveis são limpos automaticamente.
           </p>
@@ -1095,14 +1065,14 @@ export function RunDetailView({
             onChange={(e) => setJobDraft(e.target.value)}
             readOnly={run.is_busy}
             aria-label="Descrição da vaga"
-            className="min-h-[280px] w-full resize-y rounded-xl border border-[#c5d1e0] bg-[#f8fafc] p-4 text-[0.88rem] leading-relaxed text-slate-900 focus:border-[#0284c7] focus:bg-white focus:outline-none read-only:opacity-75"
+            className={`${INPUT_CLASS} min-h-[280px] w-full resize-y p-4 text-[0.88rem] leading-relaxed read-only:opacity-75`}
           />
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => void handleUpdateJob('regenerate')}
               disabled={run.is_busy || submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-[0.86rem] font-bold text-white transition hover:bg-[#152b47] disabled:opacity-50"
+              className={`${BTN_PRIMARY_CLASS} py-2.5`}
             >
               Salvar e Regerar Currículo
             </button>
@@ -1110,13 +1080,13 @@ export function RunDetailView({
               type="button"
               onClick={() => void handleUpdateJob('reanalyze')}
               disabled={run.is_busy || submitting}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#c5d1e0] bg-white px-4 py-2.5 text-[0.86rem] font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              className={`${BTN_SECONDARY_CLASS} py-2.5`}
             >
               Salvar e Reanalisar Score
             </button>
           </div>
         </section>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { NewAnalysisView } from './components/NewAnalysisView';
 import { RunDetailView } from './components/RunDetailView';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { BTN_PRIMARY_CLASS, PANEL_CLASS } from './components/ui';
 import type {
   ApplicationStatus,
   PreferencesData,
@@ -41,8 +42,38 @@ function parseRouteFromLocation(): { view: AppView; runId: string | null; tab: T
   return { view: runId ? 'run' : 'home', runId, tab };
 }
 
+function detailToSummary(detail: RunDetail, existing?: RunSummary): RunSummary {
+  return {
+    run_id: detail.run_id,
+    created_at: detail.created_at,
+    updated_at: detail.updated_at,
+    status: detail.status,
+    is_busy: detail.is_busy,
+    is_initial_loading: detail.is_initial_loading,
+    has_analysis: detail.has_analysis,
+    progress_percent: detail.progress_percent,
+    progress_message: detail.progress_message,
+    started_at: detail.started_at,
+    error_message: detail.error_message,
+    empresa:
+      detail.analise?.empresa ??
+      (detail.empresa_informada || existing?.empresa || (detail.is_busy ? 'Analisando...' : 'Pendente')),
+    cargo: detail.analise?.cargo ?? (detail.label || existing?.cargo || ''),
+    idioma_vaga: detail.analise?.idioma_vaga ?? existing?.idioma_vaga ?? '',
+    nota_geral: detail.analise?.nota_geral ?? existing?.nota_geral ?? null,
+    veredito: detail.analise?.veredito ?? existing?.veredito ?? null,
+    has_resume: detail.has_resume,
+    pdf_pages: detail.pdf_pages,
+    application_status: detail.application_status,
+    applied_at: detail.applied_at,
+    application_updated_at: detail.application_updated_at,
+    application_url: detail.application_url,
+    application_notes: detail.application_notes,
+  };
+}
+
 export function App() {
-  const initialRoute = parseRouteFromLocation();
+  const [initialRoute] = useState(parseRouteFromLocation);
 
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [hasBusy, setHasBusy] = useState(false);
@@ -69,10 +100,10 @@ export function App() {
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Rastreia estado anterior dos runs para disparar toasts e recarregar detalhe quando SSE atualizar
   const prevRunsRef = useRef<Map<string, RunSummary>>(new Map());
   const selectedRunIdRef = useRef<string | null>(selectedRunId);
   selectedRunIdRef.current = selectedRunId;
+  const fetchingRunsRef = useRef(false);
 
   const showToast = useCallback((message: string, isError = false) => {
     setToast({ message, isError });
@@ -123,7 +154,6 @@ export function App() {
     }
   }, []);
 
-  // Aplica snapshot de status vindo de SSE (ou fetch inicial)
   const applyStatusSnapshot = useCallback(
     (payload: StatusPayload) => {
       setServerClockOffsetMs(payload.now * 1000 - Date.now());
@@ -153,7 +183,8 @@ export function App() {
             !prev ||
             prev.status !== run.status ||
             prev.updated_at !== run.updated_at ||
-            prev.has_resume !== run.has_resume
+            prev.has_resume !== run.has_resume ||
+            prev.application_status !== run.application_status
           ) {
             shouldReloadDetail = true;
           } else if (
@@ -184,6 +215,19 @@ export function App() {
     [loadDetail, showToast]
   );
 
+  const refreshRuns = useCallback(async () => {
+    if (fetchingRunsRef.current) return;
+    fetchingRunsRef.current = true;
+    try {
+      const payload = await fetchRuns();
+      applyStatusSnapshot(payload);
+    } catch {
+      // ignora erro temporário de rede
+    } finally {
+      fetchingRunsRef.current = false;
+    }
+  }, [applyStatusSnapshot]);
+
   // Carregamento inicial de preferências + cota + runs
   useEffect(() => {
     let active = true;
@@ -202,7 +246,7 @@ export function App() {
         if (active) applyStatusSnapshot(payload);
       })
       .catch(() => {
-        // SSE tentará reconectar
+        // SSE e fallback tentarão reconectar
       });
 
     return () => {
@@ -210,10 +254,16 @@ export function App() {
     };
   }, [applyStatusSnapshot, loadUsage]);
 
-  // Conexão SSE (/api/events) com fallback automático para EventSource
+  // Conexão SSE (/api/events) com watchdog, reconexão automática e limpeza no unload
   useEffect(() => {
-    const es = new EventSource('/api/events');
+    let closed = false;
+    let es: EventSource | null = null;
+    let reconnectTimer: number | null = null;
+    let hasConnectedOnce = false;
+    let lastActivityAt = Date.now();
+
     const handleStatus = (ev: MessageEvent) => {
+      lastActivityAt = Date.now();
       try {
         const data = JSON.parse(ev.data) as StatusPayload;
         applyStatusSnapshot(data);
@@ -221,14 +271,102 @@ export function App() {
         // ignora frame malformado
       }
     };
-    es.addEventListener('status', handleStatus as EventListener);
-    return () => {
-      es.removeEventListener('status', handleStatus as EventListener);
-      es.close();
-    };
-  }, [applyStatusSnapshot]);
 
-  // Carrega detalhe quando o run selecionado muda
+    const handlePing = () => {
+      lastActivityAt = Date.now();
+    };
+
+    const closeSource = () => {
+      if (es) {
+        es.removeEventListener('status', handleStatus as EventListener);
+        es.removeEventListener('ping', handlePing);
+        es.close();
+        es = null;
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (closed || reconnectTimer !== null) return;
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        if (!closed) connect();
+      }, 2000);
+    };
+
+    const connect = () => {
+      closeSource();
+      const source = new EventSource('/api/events');
+      es = source;
+      lastActivityAt = Date.now();
+
+      source.addEventListener('status', handleStatus as EventListener);
+      source.addEventListener('ping', handlePing);
+      source.onopen = () => {
+        lastActivityAt = Date.now();
+        if (hasConnectedOnce) {
+          void refreshRuns();
+        }
+        hasConnectedOnce = true;
+      };
+      source.onerror = () => {
+        void refreshRuns();
+        if (source.readyState === EventSource.CLOSED) {
+          closeSource();
+          scheduleReconnect();
+        }
+      };
+    };
+
+    connect();
+
+    // Watchdog: se o SSE ficar mudo por >35s (2 pings perdidos), reconecta e ressincroniza
+    const watchdogId = window.setInterval(() => {
+      if (closed) return;
+      if (document.visibilityState === 'hidden') return;
+      const silentMs = Date.now() - lastActivityAt;
+      if (!es || es.readyState === EventSource.CLOSED || silentMs > 35000) {
+        void refreshRuns();
+        connect();
+      }
+    }, 15000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshRuns();
+        if (!es || es.readyState === EventSource.CLOSED) {
+          connect();
+        }
+      }
+    };
+
+    const handleBeforeUnload = () => {
+      closeSource();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      closed = true;
+      window.clearInterval(watchdogId);
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      closeSource();
+    };
+  }, [applyStatusSnapshot, refreshRuns]);
+
+  // Rede de segurança: enquanto houver vagas em andamento, consulta /api/runs a cada 2s
+  useEffect(() => {
+    if (!hasBusy) return;
+    const id = window.setInterval(() => {
+      void refreshRuns();
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [hasBusy, refreshRuns]);
+
   useEffect(() => {
     if (!selectedRunId) {
       setSelectedDetail(null);
@@ -238,7 +376,6 @@ export function App() {
     void loadDetail(selectedRunId, false);
   }, [selectedRunId, loadDetail]);
 
-  // Sincroniza botões Voltar / Avançar do navegador
   useEffect(() => {
     const onPopState = () => {
       const next = parseRouteFromLocation();
@@ -250,25 +387,25 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  function navigateHome() {
+  const navigateHome = useCallback(() => {
     setCurrentView('home');
     setSelectedRunId(null);
     setActiveTab('score');
     if (window.location.pathname !== '/') {
       window.history.pushState({}, '', '/');
     }
-  }
+  }, []);
 
-  function navigateApplications() {
+  const navigateApplications = useCallback(() => {
     setCurrentView('applications');
     setSelectedRunId(null);
     setActiveTab('score');
     if (window.location.pathname !== '/candidaturas') {
       window.history.pushState({}, '', '/candidaturas');
     }
-  }
+  }, []);
 
-  function navigateToRun(runId: string, tab: TabId = 'score') {
+  const navigateToRun = useCallback((runId: string, tab: TabId = 'score') => {
     setCurrentView('run');
     setSelectedRunId(runId);
     setActiveTab(tab);
@@ -279,33 +416,70 @@ export function App() {
     if (window.location.pathname + window.location.search !== target) {
       window.history.pushState({}, '', target);
     }
-  }
+  }, []);
 
-  function handleApplicationUpdated(
-    runId: string,
-    nextStatus: ApplicationStatus,
-    appliedAt: string | null
-  ) {
-    setRuns((prev) =>
-      prev.map((r) =>
-        r.run_id === runId
-          ? { ...r, application_status: nextStatus, applied_at: appliedAt }
-          : r
-      )
-    );
-  }
+  const handleSelectRun = useCallback(
+    (id: string) => navigateToRun(id, 'score'),
+    [navigateToRun]
+  );
 
-  function handleTabChange(tab: TabId) {
+  const handleOpenSettings = useCallback(() => setSettingsOpen(true), []);
+  const handleRefreshUsage = useCallback(() => void loadUsage(true), [loadUsage]);
+
+  const handleRunUpdated = useCallback((updated: RunDetail) => {
+    setSelectedDetail(updated);
+    setRuns((prev) => {
+      let found = false;
+      const next = prev.map((r) => {
+        if (r.run_id !== updated.run_id) return r;
+        found = true;
+        const summary = detailToSummary(updated, r);
+        prevRunsRef.current.set(updated.run_id, summary);
+        return summary;
+      });
+      if (!found) {
+        const summary = detailToSummary(updated);
+        prevRunsRef.current.set(updated.run_id, summary);
+        const withAdded = [summary, ...next];
+        setHasBusy(withAdded.some((item) => item.is_busy));
+        return withAdded;
+      }
+      setHasBusy(next.some((item) => item.is_busy));
+      return next;
+    });
+  }, []);
+
+  const handleApplicationUpdated = useCallback(
+    (runId: string, nextStatus: ApplicationStatus, appliedAt: string | null) => {
+      setRuns((prev) =>
+        prev.map((r) => {
+          if (r.run_id !== runId) return r;
+          const updated = { ...r, application_status: nextStatus, applied_at: appliedAt };
+          prevRunsRef.current.set(runId, updated);
+          return updated;
+        })
+      );
+      setSelectedDetail((curr) =>
+        curr && curr.run_id === runId
+          ? { ...curr, application_status: nextStatus, applied_at: appliedAt }
+          : curr
+      );
+    },
+    []
+  );
+
+  const handleTabChange = useCallback((tab: TabId) => {
     setActiveTab(tab);
-    if (!selectedRunId) return;
+    const curId = selectedRunIdRef.current;
+    if (!curId) return;
     const target =
       tab === 'score'
-        ? `/runs/${encodeURIComponent(selectedRunId)}`
-        : `/runs/${encodeURIComponent(selectedRunId)}?tab=${tab}`;
+        ? `/runs/${encodeURIComponent(curId)}`
+        : `/runs/${encodeURIComponent(curId)}?tab=${tab}`;
     window.history.replaceState({}, '', target);
-  }
+  }, []);
 
-  function handleJobQueued(newRun: RunSummary) {
+  const handleJobQueued = useCallback((newRun: RunSummary) => {
     setRuns((prev) => {
       if (prev.some((r) => r.run_id === newRun.run_id)) return prev;
       return [newRun, ...prev];
@@ -314,44 +488,48 @@ export function App() {
       prevRunsRef.current.set(newRun.run_id, newRun);
     }
     setHasBusy(true);
-  }
+  }, []);
 
-  async function handleConfirmDelete(run: RunDetail) {
-    try {
-      await deleteRun(run.run_id);
-      setRunToDelete(null);
-      setRuns((prev) => prev.filter((r) => r.run_id !== run.run_id));
-      prevRunsRef.current.delete(run.run_id);
-      navigateHome();
-      showToast('Análise excluída.');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Erro ao excluir vaga.', true);
-    }
-  }
+  const handleConfirmDelete = useCallback(
+    async (run: RunDetail) => {
+      try {
+        await deleteRun(run.run_id);
+        setRunToDelete(null);
+        setRuns((prev) => prev.filter((r) => r.run_id !== run.run_id));
+        prevRunsRef.current.delete(run.run_id);
+        navigateHome();
+        showToast('Análise excluída.');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erro ao excluir vaga.', true);
+      }
+    },
+    [navigateHome, showToast]
+  );
 
   return (
     <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[#1e3a5f] focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-3.5 focus:py-2 focus:text-sm focus:font-bold focus:text-ground"
       >
         Pular para o conteúdo principal
       </a>
 
-      {/* Toast flutuante */}
-      {toast && (
+      {toast ? (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-xl px-4 py-3 text-[0.86rem] font-semibold text-white shadow-lg ${
-            toast.isError ? 'bg-red-700' : 'bg-[#1e3a5f]'
+          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-xl border px-4 py-3 text-[0.86rem] font-semibold shadow-[0_12px_32px_rgba(42,43,46,0.22)] ${
+            toast.isError
+              ? 'border-danger-fill bg-danger text-white'
+              : 'border-ink bg-ink text-ground'
           }`}
         >
           {toast.message}
         </div>
-      )}
+      ) : null}
 
-      <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[312px_minmax(0,1fr)]">
+      <div className="grid min-h-screen grid-cols-1 bg-ground lg:grid-cols-[312px_minmax(0,1fr)]">
         <Sidebar
           runs={runs}
           hasBusy={hasBusy}
@@ -361,18 +539,18 @@ export function App() {
           usage={usage}
           usageError={usageError}
           usageLoading={usageLoading}
-          onSelectRun={(id) => navigateToRun(id, 'score')}
+          onSelectRun={handleSelectRun}
           onNavigateHome={navigateHome}
           onNavigateApplications={navigateApplications}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onRefreshUsage={() => void loadUsage(true)}
+          onOpenSettings={handleOpenSettings}
+          onRefreshUsage={handleRefreshUsage}
         />
 
-        <main id="main-content" className="mx-auto w-full max-w-5xl p-5 sm:p-8">
+        <main id="main-content" className="mx-auto w-full max-w-5xl p-5 sm:p-8 lg:px-10">
           {currentView === 'applications' ? (
             <ApplicationsView
               runs={runs}
-              onSelectRun={(id) => navigateToRun(id, 'score')}
+              onSelectRun={handleSelectRun}
               onNavigateHome={navigateHome}
               onApplicationUpdated={handleApplicationUpdated}
               onToast={showToast}
@@ -384,17 +562,17 @@ export function App() {
               onToast={showToast}
             />
           ) : detailLoading && !selectedDetail ? (
-            <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-[#dbe3ee] bg-white py-20 text-slate-600 shadow-xs">
-              <Loader2 className="h-5 w-5 animate-spin text-[#1e3a5f]" aria-hidden="true" />
-              <span className="text-[0.92rem] font-semibold">Carregando análise…</span>
+            <div className={`${PANEL_CLASS} flex items-center justify-center gap-2.5 py-20 text-muted`}>
+              <Loader2 className="h-5 w-5 animate-spin text-brand" aria-hidden="true" />
+              <span className="text-[0.92rem] font-semibold text-ink">Carregando análise…</span>
             </div>
           ) : detailError ? (
-            <div className="rounded-2xl border border-red-200 bg-white p-6 shadow-xs">
-              <p className="text-[0.95rem] font-semibold text-red-700">{detailError}</p>
+            <div className="rounded-xl border border-danger-border bg-surface p-6 shadow-[0_1px_2px_rgba(42,43,46,0.04)]">
+              <p className="text-[0.95rem] font-semibold text-danger">{detailError}</p>
               <button
                 type="button"
                 onClick={navigateHome}
-                className="mt-4 rounded-xl bg-[#1e3a5f] px-4 py-2 text-[0.86rem] font-bold text-white transition hover:bg-[#152b47]"
+                className={`mt-4 ${BTN_PRIMARY_CLASS}`}
               >
                 Voltar para Nova Análise
               </button>
@@ -407,7 +585,7 @@ export function App() {
               activeTab={activeTab}
               foldersReady={Boolean(prefs?.folders_ready)}
               onTabChange={handleTabChange}
-              onRunUpdated={(updated) => setSelectedDetail(updated)}
+              onRunUpdated={handleRunUpdated}
               onRequestDelete={(run) => setRunToDelete(run)}
               onRequireFolders={(action) => {
                 pendingFolderActionRef.current = action;

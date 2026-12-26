@@ -118,7 +118,7 @@ test.describe.serial('Currículo Match — Fluxos básicos E2E', () => {
     const scoreHighBtn = dialog.getByRole('radio', { name: /High Mais profundo/ });
     const tailorLowBtn = dialog.getByRole('radio', { name: /Low Mais rápido/ }).nth(1);
     await scoreHighBtn.click();
-    await expect(dialog.getByText('✓ Salvo automaticamente')).toBeVisible();
+    await expect(dialog.getByText('Salvo automaticamente')).toBeVisible();
     await expect(dialog.getByText('gemini-4-neon-high')).toBeVisible();
 
     await tailorLowBtn.click();
@@ -127,7 +127,7 @@ test.describe.serial('Currículo Match — Fluxos básicos E2E', () => {
 
     // Troca para Codex CLI (auto-save imediato)
     await dialog.getByRole('radio', { name: /codex/i }).click();
-    await expect(dialog.getByText('✓ Salvo automaticamente')).toBeVisible();
+    await expect(dialog.getByText('Salvo automaticamente')).toBeVisible();
     await expect(page.getByText('IA ativa: codex')).toBeVisible();
 
     // Seleciona Gemini API sem chave -> avisa e foca campo; colar chave salva mascarada
@@ -146,7 +146,7 @@ test.describe.serial('Currículo Match — Fluxos básicos E2E', () => {
 
     // Volta para agy e fecha no botão X
     await dialog.getByRole('radio', { name: /^agy/i }).click();
-    await expect(dialog.getByText('✓ Salvo automaticamente')).toBeVisible();
+    await expect(dialog.getByText('Salvo automaticamente')).toBeVisible();
     await dialog.getByRole('button', { name: 'Fechar configurações' }).click();
     await expect(dialog).toBeHidden();
 
@@ -285,5 +285,30 @@ test.describe.serial('Currículo Match — Fluxos básicos E2E', () => {
       page.getByRole('link', { name: 'Exportar Excel (.xlsx)' }).click(),
     ]);
     expect(xlsxDownload.suggestedFilename()).toMatch(/^curriculo-match-candidaturas-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  });
+
+  test('7. Sidebar atualiza sem F5 mesmo quando SSE falha (nova análise e troca de status)', async ({
+    page,
+  }) => {
+    // Bloqueia /api/events para simular SSE indisponível ou desconectado
+    await page.route('**/api/events', (route) => route.abort());
+
+    await page.goto('/');
+    await page.getByLabel('Nome da empresa').fill('NoSSE Tech');
+    await page.getByLabel('Descrição da vaga').fill(LONG_VAGA_STRONG);
+    await page.getByRole('button', { name: 'Analisar Vaga' }).click();
+
+    // Mesmo sem SSE, o fallback de polling atualiza a sidebar até o score 86 aparecer
+    const sidebar = page.getByLabel('Histórico de vagas');
+    const item = sidebar.locator('a', { hasText: 'NoSSE Tech' });
+    await expect(item).toBeVisible();
+    await expect(item).toContainText('86', { timeout: 10000 });
+
+    // Abre a vaga e muda o status da candidatura: sidebar deve refletir na hora sem F5
+    await item.click();
+    await expect(page).toHaveURL(/\/runs\//);
+    const statusGroup = page.getByRole('group', { name: 'Status da candidatura' });
+    await statusGroup.getByRole('button', { name: 'Testes' }).click();
+    await expect(item).toContainText('Testes');
   });
 });
