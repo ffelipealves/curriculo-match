@@ -16,10 +16,19 @@ from fastapi.templating import Jinja2Templates
 
 from src.ai import AIError, fetch_usage, run_structured
 from src.config import (
+    API_PROVIDERS,
+    DEFAULT_OPENAI_BASE_URL,
+    PROVIDER_CATALOG,
+    VALID_PROVIDERS,
+    format_model_hint,
+    get_cli_availability,
     get_settings,
     load_effort_preferences,
-    resolve_model_for_effort,
+    mask_api_key,
+    resolve_active_ai_config,
+    resolve_api_key,
     resolve_profile_dir,
+    resolve_provider_model,
     save_effort_preferences,
 )
 from src.jobs import job_queue
@@ -133,13 +142,69 @@ def _serialize_preferences() -> dict:
     missing = validate_profile_dir(effective_profile)
     profile_valid = len(missing) == 0
     pdf_output_dir = prefs.pdf_output_dir
+
+    score_cfg = resolve_active_ai_config(settings, effort=prefs.score_effort)
+    tailor_cfg = resolve_active_ai_config(settings, effort=prefs.tailor_effort)
+    cli_avail = get_cli_availability(settings)
+
+    api_keys: dict[str, dict] = {}
+    for pid in ("gemini_api", "openai_api", "anthropic_api"):
+        raw_key, source = resolve_api_key(pid, settings, prefs)
+        api_keys[pid] = {
+            "configured": bool(raw_key),
+            "source": source,
+            "hint": mask_api_key(raw_key),
+        }
+
+    models = {
+        "agy_model": resolve_provider_model("agy", settings, prefs),
+        "codex_model": prefs.codex_model or settings.codex_model,
+        "claude_model": prefs.claude_model or settings.claude_model,
+        "gemini_api_model": resolve_provider_model("gemini_api", settings, prefs),
+        "openai_api_model": resolve_provider_model("openai_api", settings, prefs),
+        "anthropic_api_model": resolve_provider_model("anthropic_api", settings, prefs),
+    }
+    effective_openai_base_url = (
+        prefs.openai_base_url or settings.openai_base_url or DEFAULT_OPENAI_BASE_URL
+    )
+
+    providers: list[dict] = []
+    for pid in VALID_PROVIDERS:
+        meta = dict(PROVIDER_CATALOG[pid])
+        meta["model"] = models[f"{pid}_model"]
+        if meta["kind"] == "cli":
+            meta["installed"] = cli_avail.get(pid, False)
+            meta["ready"] = meta["installed"]
+        else:
+            key_info = api_keys[pid]
+            meta["api_key_configured"] = key_info["configured"]
+            meta["api_key_source"] = key_info["source"]
+            meta["api_key_hint"] = key_info["hint"]
+            is_custom_openai = (
+                pid == "openai_api"
+                and not effective_openai_base_url.startswith("https://api.openai.com")
+            )
+            meta["ready"] = key_info["configured"] or is_custom_openai
+        providers.append(meta)
+
+    active_meta = PROVIDER_CATALOG[score_cfg.provider]
+
     return {
+        "ai_provider": score_cfg.provider,
+        "ai_provider_label": score_cfg.provider_label,
+        "ai_provider_short": score_cfg.short_label,
+        "ai_provider_kind": score_cfg.kind,
+        "supports_usage": bool(active_meta["supports_usage"]),
+        "supports_effort": bool(active_meta["supports_effort"]),
         "score_effort": prefs.score_effort,
         "tailor_effort": prefs.tailor_effort,
-        "score_model": resolve_model_for_effort(settings.agy_model, prefs.score_effort)
-        or f"padrão ({prefs.score_effort})",
-        "tailor_model": resolve_model_for_effort(settings.agy_model, prefs.tailor_effort)
-        or f"padrão ({prefs.tailor_effort})",
+        "score_model": format_model_hint(score_cfg),
+        "tailor_model": format_model_hint(tailor_cfg),
+        "models": models,
+        "openai_base_url": effective_openai_base_url,
+        "cli_availability": cli_avail,
+        "api_keys": api_keys,
+        "providers": providers,
         "profile_dir": str(effective_profile),
         "profile_valid": profile_valid,
         "profile_missing": missing,
@@ -240,6 +305,17 @@ def _render_page(
             "pdf_output_dir": pref_data["pdf_output_dir"],
             "folders_ready": pref_data["folders_ready"],
             "effort_prefs": prefs,
+            "ai_provider": pref_data["ai_provider"],
+            "ai_provider_label": pref_data["ai_provider_label"],
+            "ai_provider_short": pref_data["ai_provider_short"],
+            "ai_provider_kind": pref_data["ai_provider_kind"],
+            "supports_usage": pref_data["supports_usage"],
+            "supports_effort": pref_data["supports_effort"],
+            "providers_meta": pref_data["providers"],
+            "provider_models": pref_data["models"],
+            "openai_base_url": pref_data["openai_base_url"],
+            "api_keys_meta": pref_data["api_keys"],
+            "cli_availability": pref_data["cli_availability"],
             "score_model_name": pref_data["score_model"],
             "tailor_model_name": pref_data["tailor_model"],
             "submission_id": uuid.uuid4().hex,
@@ -309,6 +385,20 @@ def api_save_preferences(
     tailor_effort: str | None = Form(default=None),
     profile_dir: str | None = Form(default=None),
     pdf_output_dir: str | None = Form(default=None),
+    ai_provider: str | None = Form(default=None),
+    agy_model: str | None = Form(default=None),
+    codex_model: str | None = Form(default=None),
+    claude_model: str | None = Form(default=None),
+    gemini_api_model: str | None = Form(default=None),
+    openai_api_model: str | None = Form(default=None),
+    anthropic_api_model: str | None = Form(default=None),
+    openai_base_url: str | None = Form(default=None),
+    gemini_api_key: str | None = Form(default=None),
+    openai_api_key: str | None = Form(default=None),
+    anthropic_api_key: str | None = Form(default=None),
+    clear_gemini_api_key: str | None = Form(default=None),
+    clear_openai_api_key: str | None = Form(default=None),
+    clear_anthropic_api_key: str | None = Form(default=None),
 ) -> JSONResponse:
     current = load_effort_preferences(settings)
     next_score = current.score_effort if score_effort is None else score_effort
@@ -330,6 +420,65 @@ def api_save_preferences(
                 headers={"Cache-Control": "no-store"},
             )
 
+    def _is_truthy(val: str | None) -> bool:
+        return (val or "").strip().lower() in ("1", "true", "yes", "on")
+
+    clear_gemini = _is_truthy(clear_gemini_api_key)
+    clear_openai = _is_truthy(clear_openai_api_key)
+    clear_anthropic = _is_truthy(clear_anthropic_api_key)
+
+    target_provider = (
+        current.ai_provider if ai_provider is None else ai_provider.strip().lower()
+    )
+    if target_provider in API_PROVIDERS:
+        # Verifica se o provider de API escolhido terá uma chave disponível (ou base_url local)
+        effective_base_url = (
+            (openai_base_url.strip().rstrip("/") if openai_base_url is not None else "")
+            or current.openai_base_url
+            or settings.openai_base_url
+            or DEFAULT_OPENAI_BASE_URL
+        )
+        submitted_keys = {
+            "gemini_api": (gemini_api_key or "").strip(),
+            "openai_api": (openai_api_key or "").strip(),
+            "anthropic_api": (anthropic_api_key or "").strip(),
+        }
+        cleared_flags = {
+            "gemini_api": clear_gemini,
+            "openai_api": clear_openai,
+            "anthropic_api": clear_anthropic,
+        }
+        env_keys = {
+            "gemini_api": settings.gemini_api_key,
+            "openai_api": settings.openai_api_key,
+            "anthropic_api": settings.anthropic_api_key,
+        }
+        saved_keys = {
+            "gemini_api": current.gemini_api_key,
+            "openai_api": current.openai_api_key,
+            "anthropic_api": current.anthropic_api_key,
+        }
+        has_key = bool(
+            submitted_keys[target_provider]
+            or (not cleared_flags[target_provider] and saved_keys[target_provider])
+            or env_keys[target_provider]
+        )
+        allow_keyless_openai = (
+            target_provider == "openai_api"
+            and not effective_base_url.startswith("https://api.openai.com")
+        )
+        if not has_key and not allow_keyless_openai:
+            label = PROVIDER_CATALOG[target_provider]["label"]
+            return JSONResponse(
+                {
+                    "error": (
+                        f"Para usar {label}, informe sua chave de API abaixo (ou configure no arquivo .env)."
+                    )
+                },
+                status_code=400,
+                headers={"Cache-Control": "no-store"},
+            )
+
     try:
         save_effort_preferences(
             next_score,
@@ -337,6 +486,20 @@ def api_save_preferences(
             settings,
             profile_dir=profile_dir,
             pdf_output_dir=pdf_output_dir,
+            ai_provider=ai_provider,
+            agy_model=agy_model,
+            codex_model=codex_model,
+            claude_model=claude_model,
+            gemini_api_model=gemini_api_model,
+            openai_api_model=openai_api_model,
+            anthropic_api_model=anthropic_api_model,
+            openai_base_url=openai_base_url,
+            gemini_api_key=gemini_api_key,
+            openai_api_key=openai_api_key,
+            anthropic_api_key=anthropic_api_key,
+            clear_gemini_api_key=clear_gemini,
+            clear_openai_api_key=clear_openai,
+            clear_anthropic_api_key=clear_anthropic,
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400, headers={"Cache-Control": "no-store"})
@@ -425,9 +588,9 @@ def view_run(
 
     notice = None
     if queued > 1:
-        notice = f"{queued} vagas enviadas para a fila! Você pode navegar livremente entre elas na barra lateral enquanto o agy processa."
+        notice = f"{queued} vagas enviadas para a fila! Você pode navegar livremente entre elas na barra lateral enquanto a IA processa."
     elif busy_msg:
-        notice = "Esta vaga já está sendo processada pelo agy. Aguarde finalizar para alterar ou excluir."
+        notice = "Esta vaga já está sendo processada pela IA. Aguarde finalizar para alterar ou excluir."
 
     return _render_page(request, selected=run, active_tab=active_tab, notice=notice)
 
@@ -512,7 +675,7 @@ def generate_resume(
             request,
             selected=run,
             active_tab="curriculo",
-            error="Esta vaga já está sendo processada pelo agy. Aguarde concluir antes de iniciar outra ação.",
+            error="Esta vaga já está sendo processada pela IA. Aguarde concluir antes de iniciar outra ação.",
             status_code=409,
         )
 
@@ -558,7 +721,7 @@ def update_job(
             request,
             selected=run,
             active_tab="vaga",
-            error="Não é possível editar esta vaga enquanto o agy ainda está processando.",
+            error="Não é possível editar esta vaga enquanto a IA ainda está processando.",
             status_code=409,
         )
 
@@ -735,7 +898,7 @@ def remove_run(request: Request, run_id: str) -> Response:
         return _render_page(
             request,
             selected=run,
-            error="Não é possível excluir esta vaga enquanto o agy ainda está processando.",
+            error="Não é possível excluir esta vaga enquanto a IA ainda está processando.",
             status_code=409,
         )
 

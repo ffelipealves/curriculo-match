@@ -1474,14 +1474,183 @@
       outline-offset: 2px;
     }
 
+    /* Multi-provider AI settings */
+    .ai-section {
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #edf1f7;
+    }
+
+    .ai-group-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      margin: 10px 0 6px;
+    }
+
+    .ai-group-label:first-child { margin-top: 0; }
+
+    .provider-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .provider-opt { position: relative; }
+
+    .provider-opt input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    .provider-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 9px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      background: var(--surface-subtle);
+      cursor: pointer;
+      min-height: 62px;
+      transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    }
+
+    .provider-card-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .provider-card-status {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .provider-card-status.is-ready {
+      background: var(--green-bg);
+      color: var(--green-text);
+      border: 1px solid var(--green-border);
+    }
+
+    .provider-card-status.is-warn {
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      border: 1px solid var(--amber-border);
+    }
+
+    .provider-opt input:checked + .provider-card {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
+    }
+
+    .provider-opt input:checked + .provider-card .provider-card-title {
+      color: var(--primary);
+    }
+
+    .provider-opt input:focus-visible + .provider-card {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .provider-config-box {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .provider-config-pane {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .provider-config-pane.is-active { display: flex; }
+
+    .provider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .provider-field label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .provider-note {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .key-clear-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      margin-top: 2px;
+    }
+
+    .effort-note {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .effort-note.is-visible { display: block; }
+
+    @media (max-width: 640px) {
+      .provider-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     .modal-actions {
       display: flex;
-      justify-content: flex-end;
-      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
       margin-top: 20px;
       padding-top: 14px;
       border-top: 1px solid #edf1f7;
     }
+
+    .autosave-status {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 20px;
+    }
+
+    .autosave-status.is-saving { color: var(--accent); font-weight: 600; }
+    .autosave-status.is-saved { color: var(--green-text); font-weight: 600; }
+    .autosave-status.is-warn { color: var(--amber-text); font-weight: 600; }
+    .autosave-status.is-error { color: var(--red-text); font-weight: 600; }
 
     /* Reduced Motion Support */
     @media (prefers-reduced-motion: reduce) {
@@ -1513,6 +1682,9 @@
   data-profile-valid="{{ '1' if profile_valid else '0' }}"
   data-pdf-output-dir="{{ pdf_output_dir }}"
   data-folders-ready="{{ '1' if folders_ready else '0' }}"
+  data-ai-provider="{{ ai_provider }}"
+  data-ai-provider-short="{{ ai_provider_short }}"
+  data-supports-usage="{{ '1' if supports_usage else '0' }}"
 >
   <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -1524,10 +1696,134 @@
       <button type="button" class="modal-close" id="close-settings-btn" aria-label="Fechar configurações">&times;</button>
     </div>
     <p class="subtitle" style="margin-bottom: 16px;">
-      Configure as pastas padrão do seu currículo e dos PDFs gerados, além do esforço da IA (<span translate="no">agy</span>).
+      Escolha qual IA usar (CLI local com seus créditos ou API direta), ajuste o esforço e configure as pastas padrão.
     </p>
 
     <form id="settings-form">
+      <div class="ai-section">
+        <div class="ai-group-label">CLIs locais (créditos da sua conta/assinatura)</div>
+        <div class="provider-grid">
+          {% for p in providers_meta if p.kind == 'cli' %}
+          <label class="provider-opt">
+            <input
+              type="radio"
+              name="ai_provider"
+              value="{{ p.id }}"
+              {% if ai_provider == p.id %}checked{% endif %}
+            />
+            <span class="provider-card">
+              <span class="provider-card-title" translate="no">{{ p.short_label }}</span>
+              <span class="provider-card-status {{ 'is-ready' if p.installed else 'is-warn' }}" data-provider-status="{{ p.id }}">
+                {{ 'Instalado' if p.installed else 'Não no PATH' }}
+              </span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+
+        <div class="ai-group-label">APIs diretas (sua chave de API)</div>
+        <div class="provider-grid">
+          {% for p in providers_meta if p.kind == 'api' %}
+          <label class="provider-opt">
+            <input
+              type="radio"
+              name="ai_provider"
+              value="{{ p.id }}"
+              {% if ai_provider == p.id %}checked{% endif %}
+            />
+            <span class="provider-card">
+              <span class="provider-card-title" translate="no">{{ p.short_label }}</span>
+              <span class="provider-card-status {{ 'is-ready' if p.ready else 'is-warn' }}" data-provider-status="{{ p.id }}">
+                {% if p.api_key_configured %}Chave salva{% elif p.ready %}Compatível{% else %}Sem chave{% endif %}
+              </span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+
+        <div class="provider-config-box">
+          {% for p in providers_meta %}
+          <div class="provider-config-pane {{ 'is-active' if ai_provider == p.id else '' }}" data-provider-pane="{{ p.id }}">
+            <div class="provider-note">{{ p.description }}</div>
+
+            <div class="provider-field">
+              <label for="settings-{{ p.id }}-model">
+                <span>{{ 'Família do modelo (agy)' if p.id == 'agy' else ('Modelo (' ~ p.short_label ~ ')') }}</span>
+              </label>
+              <input
+                type="text"
+                id="settings-{{ p.id }}-model"
+                name="{{ p.id }}_model"
+                class="folder-input"
+                value="{{ provider_models[p.id ~ '_model'] }}"
+                placeholder="{{ p.model_placeholder }}"
+                autocomplete="off"
+              />
+              {% if p.id == 'agy' %}
+              <span class="folder-help">
+                Informe só a família (ex: <code>gemini-4-neon</code>) ou deixe vazio para usar o padrão do agy. O sufixo (<code>-low</code>, <code>-medium</code>, <code>-high</code>) vem exclusivamente das opções de esforço abaixo.
+              </span>
+              {% endif %}
+            </div>
+
+            {% if p.id == 'openai_api' %}
+            <div class="provider-field">
+              <label for="settings-openai-base-url">
+                <span>Base URL (OpenAI / OpenRouter / Ollama)</span>
+              </label>
+              <input
+                type="text"
+                id="settings-openai-base-url"
+                name="openai_base_url"
+                class="folder-input"
+                value="{{ openai_base_url }}"
+                placeholder="https://api.openai.com/v1"
+                autocomplete="off"
+              />
+              <span class="folder-help">
+                Deixe o padrão para OpenAI oficial ou aponte para um endpoint compatível (ex: <code>http://localhost:11434/v1</code>).
+              </span>
+            </div>
+            {% endif %}
+
+            {% if p.kind == 'api' %}
+            {% set kinfo = api_keys_meta[p.id] %}
+            <div class="provider-field">
+              <label for="settings-{{ p.id }}-key">
+                <span>Chave de API</span>
+                <span class="badge {{ 'badge-forte' if kinfo.configured else 'badge-medio' }}" id="settings-{{ p.id }}-key-badge">
+                  {% if kinfo.configured %}
+                    {{ 'Salva na UI' if kinfo.source == 'ui' else 'Via .env' }} ({{ kinfo.hint }})
+                  {% else %}
+                    Não configurada
+                  {% endif %}
+                </span>
+              </label>
+              <input
+                type="password"
+                id="settings-{{ p.id }}-key"
+                name="{{ p.id }}_key"
+                class="folder-input"
+                value=""
+                placeholder="{{ 'Deixe vazio para manter a chave atual' if kinfo.configured else 'Cole sua chave de API aqui…' }}"
+                autocomplete="new-password"
+              />
+              <label class="key-clear-row" id="settings-{{ p.id }}-clear-wrap" style="{{ '' if kinfo.source == 'ui' else 'display: none;' }}">
+                <input type="checkbox" name="clear_{{ p.id }}_key" value="1" id="settings-{{ p.id }}-clear" />
+                <span>Remover chave salva na interface</span>
+              </label>
+              <span class="folder-help">
+                Salva apenas localmente em <code>preferences.json</code> (ignorado pelo Git) ou via variável no <code>.env</code>.
+              </span>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+
+        <div id="settings-ai-error" class="folder-error" role="alert"></div>
+      </div>
+
       <div class="folder-section">
         <div class="folder-field">
           <label for="settings-profile-dir">
@@ -1595,6 +1891,10 @@
         <div id="settings-folder-error" class="folder-error" role="alert"></div>
       </div>
 
+      <div class="effort-note {{ '' if supports_effort else 'is-visible' }}" id="effort-provider-note">
+        O nível de esforço é usado nos CLIs locais (<code>agy</code>, <code>codex</code>, <code>claude</code>) e em modelos de raciocínio da OpenAI (<code>o3</code>/<code>o4</code>/<code>gpt-5</code>).
+      </div>
+
       <div class="effort-block">
         <div class="effort-block-head">
           <label>1. Análise de Score da Vaga</label>
@@ -1614,6 +1914,10 @@
             <span>High <small>Mais profundo</small></span>
           </label>
         </div>
+      </div>
+
+      <div class="effort-note {{ '' if supports_effort else 'is-visible' }}" id="effort-provider-note">
+        O nível de esforço é usado nos CLIs locais (<code>agy</code>, <code>codex</code>, <code>claude</code>) e em modelos de raciocínio da OpenAI (<code>o3</code>/<code>o4</code>/<code>gpt-5</code>).
       </div>
 
       <div class="effort-block">
@@ -1637,9 +1941,9 @@
         </div>
       </div>
 
-      <div class="quota-modal-section">
+      <div class="quota-modal-section" id="modal-quota-section" style="{{ '' if supports_usage else 'display: none;' }}">
         <div class="effort-block-head" style="margin-bottom: 10px;">
-          <label>Cota disponível na conta</label>
+          <label>Cota disponível na conta (<span translate="no">agy</span>)</label>
           <button type="button" class="btn-ghost-xs" id="modal-refresh-usage-btn">
             Atualizar cota
           </button>
@@ -1650,8 +1954,9 @@
       </div>
 
       <div class="modal-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="cancel-settings-btn">Cancelar</button>
-        <button type="submit" class="btn btn-primary btn-sm" id="save-settings-btn">Salvar configurações</button>
+        <span class="autosave-status" id="settings-save-status" role="status" aria-live="polite">
+          As alterações são salvas automaticamente.
+        </span>
       </div>
     </form>
   </dialog>
@@ -1840,8 +2145,15 @@
       <div class="footer-hint">
         <div class="quota-card" id="sidebar-quota-card">
           <div class="quota-head">
-            <span id="sidebar-quota-title">Uso disponível (Gemini)</span>
-            <button type="button" class="icon-btn-xs" id="sidebar-refresh-usage-btn" aria-label="Atualizar cota disponível" title="Atualizar cota">
+            <span id="sidebar-quota-title">{{ 'Uso disponível (Gemini)' if supports_usage else ('IA ativa: ' ~ ai_provider_short) }}</span>
+            <button
+              type="button"
+              class="icon-btn-xs"
+              id="sidebar-refresh-usage-btn"
+              aria-label="Atualizar cota disponível"
+              title="Atualizar cota"
+              style="{{ '' if supports_usage else 'display: none;' }}"
+            >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -1849,7 +2161,11 @@
             </button>
           </div>
           <div id="sidebar-quota-body" style="font-size: 0.74rem; color: var(--text-secondary);">
-            Consultando cota…
+            {% if supports_usage %}
+              Consultando cota…
+            {% else %}
+              <span translate="no">{{ score_model_name }}</span> · {{ 'CLI local' if ai_provider_kind == 'cli' else 'API direta' }}
+            {% endif %}
           </div>
         </div>
 
@@ -1862,7 +2178,7 @@
             <span>Configurações</span>
           </span>
           <span class="settings-summary" id="settings-summary-pill">
-            {{ effort_prefs.score_effort | capitalize }} / {{ effort_prefs.tailor_effort | capitalize }}
+            {{ ai_provider_short }} · {{ effort_prefs.score_effort | capitalize }} / {{ effort_prefs.tailor_effort | capitalize }}
           </span>
         </button>
         <div class="sidebar-paths" translate="no">
@@ -1904,7 +2220,7 @@
           <div class="field-group">
             <label for="empresa-input" class="field-label">
               <span>Nome da empresa</span>
-              <span class="hint-text">Opcional — se vazio, o <span translate="no">agy</span> identifica na descrição</span>
+              <span class="hint-text">Opcional — se vazio, a IA identifica na descrição</span>
             </label>
             <input
               type="text"
@@ -1986,7 +2302,7 @@
           <div class="progress-head">
             <span class="progress-title">
               <span class="spinner spinner-lg" aria-hidden="true"></span>
-              <span id="live-progress-msg">{{ selected.progress_message or 'Processando com agy…' }}</span>
+              <span id="live-progress-msg">{{ selected.progress_message or 'Processando com a IA…' }}</span>
             </span>
             <span id="live-progress-pct" class="tabular">{{ selected.progress_percent }}%</span>
           </div>
@@ -2096,7 +2412,7 @@
           <div class="progress-head">
             <span class="progress-title">
               <span class="spinner spinner-lg" aria-hidden="true"></span>
-              <span id="live-progress-msg">{{ selected.progress_message or 'Processando com agy…' }}</span>
+              <span id="live-progress-msg">{{ selected.progress_message or 'Processando com a IA…' }}</span>
             </span>
             <span id="live-progress-pct" class="tabular">{{ selected.progress_percent }}%</span>
           </div>
@@ -2104,7 +2420,7 @@
             <div class="progress-fill" id="live-progress-fill" style="width: {{ selected.progress_percent }}%;"></div>
           </div>
           <div class="progress-foot">
-            <span>Alteração e exclusão ficam bloqueadas até o <code translate="no">agy</code> concluir. Você pode trocar de aba ou abrir outra vaga normalmente.</span>
+            <span>Alteração e exclusão ficam bloqueadas até a IA concluir. Você pode trocar de aba ou abrir outra vaga normalmente.</span>
             <span>Tempo decorrido: <strong id="live-elapsed" class="tabular">00:00</strong></span>
           </div>
         </div>
@@ -2655,7 +2971,7 @@
         homeSending = true;
         analyzeBtn.disabled = true;
         homeCard.classList.add('is-sending');
-        analyzeBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Enviando para o agy…';
+        analyzeBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Enviando para a IA…';
 
         const startedAt = Date.now();
         try {
@@ -2846,6 +3162,7 @@
           if (!data.cancelled && data.path) {
             targetInput.value = data.path;
             targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+            targetInput.dispatchEvent(new Event('change', { bubbles: true }));
             setInlineError(settingsFolderError, '');
             setInlineError(setupFolderError, '');
           }
@@ -3243,32 +3560,301 @@
       ensurePolling();
     }
 
-    // 6. Modal nativo (<dialog>) de Configurações de Esforço da IA
+    // 6. Modal nativo (<dialog>) de Configurações (com salvamento automático)
     const settingsModal = document.getElementById('settings-modal');
     const openSettingsBtn = document.getElementById('open-settings-btn');
     const closeSettingsBtn = document.getElementById('close-settings-btn');
-    const cancelSettingsBtn = document.getElementById('cancel-settings-btn');
     const settingsForm = document.getElementById('settings-form');
-    const saveSettingsBtn = document.getElementById('save-settings-btn');
+    const settingsSaveStatus = document.getElementById('settings-save-status');
     const summaryPill = document.getElementById('settings-summary-pill');
     const scoreModelHint = document.getElementById('score-model-hint');
     const tailorModelHint = document.getElementById('tailor-model-hint');
+    const settingsAiError = document.getElementById('settings-ai-error');
+    const effortProviderNote = document.getElementById('effort-provider-note');
+    const modalQuotaSection = document.getElementById('modal-quota-section');
+    const providerRadios = document.querySelectorAll('input[name="ai_provider"]');
+    const effortRadios = document.querySelectorAll('input[name="score_effort"], input[name="tailor_effort"]');
+    const providerPanes = document.querySelectorAll('[data-provider-pane]');
 
     const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+    let activeProvider = document.body.dataset.aiProvider || 'agy';
+    let activeSupportsUsage = document.body.dataset.supportsUsage === '1';
+
+    // Estado de prontidão de cada provider (atualizado a cada salvamento)
+    const providerReadyMap = {};
+    document.querySelectorAll('[data-provider-status]').forEach((el) => {
+      providerReadyMap[el.dataset.providerStatus] = el.classList.contains('is-ready');
+    });
+
+    let settingsDebounceTimer = null;
+    let settingsSaving = false;
+    let settingsPendingSave = false;
+
+    function setSettingsStatus(text, state = '') {
+      if (!settingsSaveStatus) return;
+      settingsSaveStatus.textContent = text;
+      settingsSaveStatus.className = state ? `autosave-status is-${state}` : 'autosave-status';
+    }
+
+    function showProviderPane(providerId) {
+      providerPanes.forEach((pane) => {
+        pane.classList.toggle('is-active', pane.dataset.providerPane === providerId);
+      });
+      const effortSupported = ['agy', 'codex', 'claude', 'openai_api'].includes(providerId);
+      if (effortProviderNote) {
+        effortProviderNote.classList.toggle('is-visible', !effortSupported);
+      }
+      if (modalQuotaSection) {
+        modalQuotaSection.style.display = providerId === 'agy' ? '' : 'none';
+      }
+    }
+
+    function isApiProviderReadyInForm(providerId) {
+      if (!['gemini_api', 'openai_api', 'anthropic_api'].includes(providerId)) return true;
+      if (providerReadyMap[providerId]) return true;
+      const keyInput = document.getElementById(`settings-${providerId}-key`);
+      if (keyInput && keyInput.value.trim()) return true;
+      if (providerId === 'openai_api') {
+        const urlInput = document.getElementById('settings-openai-base-url');
+        const urlVal = urlInput ? urlInput.value.trim() : '';
+        if (urlVal && !urlVal.startsWith('https://api.openai.com')) return true;
+      }
+      return false;
+    }
+
+    function syncAIProviderUI(data, sentKeys = {}) {
+      if (!data) return;
+      activeProvider = data.ai_provider || 'agy';
+      activeSupportsUsage = Boolean(data.supports_usage);
+      document.body.dataset.aiProvider = activeProvider;
+      document.body.dataset.aiProviderShort = data.ai_provider_short || activeProvider;
+      document.body.dataset.supportsUsage = activeSupportsUsage ? '1' : '0';
+
+      if (summaryPill) {
+        summaryPill.textContent = `${data.ai_provider_short} · ${cap(data.score_effort)} / ${cap(data.tailor_effort)}`;
+      }
+      if (scoreModelHint) scoreModelHint.textContent = data.score_model;
+      if (tailorModelHint) tailorModelHint.textContent = data.tailor_model;
+      if (data.models && typeof data.models.agy_model === 'string') {
+        const agyModelInput = document.getElementById('settings-agy-model');
+        if (agyModelInput && document.activeElement !== agyModelInput) {
+          agyModelInput.value = data.models.agy_model;
+        }
+      }
+
+      // Atualiza badges de status dos cards de provider e chaves
+      if (Array.isArray(data.providers)) {
+        data.providers.forEach((p) => {
+          providerReadyMap[p.id] = Boolean(p.ready);
+          const badge = document.querySelector(`[data-provider-status="${p.id}"]`);
+          if (badge) {
+            if (p.kind === 'cli') {
+              badge.textContent = p.installed ? 'Instalado' : 'Não no PATH';
+              badge.className = `provider-card-status ${p.installed ? 'is-ready' : 'is-warn'}`;
+            } else {
+              badge.textContent = p.api_key_configured ? 'Chave salva' : (p.ready ? 'Compatível' : 'Sem chave');
+              badge.className = `provider-card-status ${p.ready ? 'is-ready' : 'is-warn'}`;
+            }
+          }
+        });
+      }
+
+      if (data.api_keys) {
+        ['gemini_api', 'openai_api', 'anthropic_api'].forEach((pid) => {
+          const info = data.api_keys[pid];
+          if (!info) return;
+          const keyBadge = document.getElementById(`settings-${pid}-key-badge`);
+          const keyInput = document.getElementById(`settings-${pid}-key`);
+          const clearWrap = document.getElementById(`settings-${pid}-clear-wrap`);
+          const clearCheck = document.getElementById(`settings-${pid}-clear`);
+          if (keyBadge) {
+            keyBadge.className = `badge ${info.configured ? 'badge-forte' : 'badge-medio'}`;
+            keyBadge.textContent = info.configured
+              ? `${info.source === 'ui' ? 'Salva na UI' : 'Via .env'} (${info.hint})`
+              : 'Não configurada';
+          }
+          if (keyInput) {
+            if (sentKeys[pid] && keyInput.value.trim() === sentKeys[pid]) {
+              keyInput.value = '';
+            }
+            keyInput.placeholder = info.configured
+              ? 'Deixe vazio para manter a chave atual'
+              : 'Cole sua chave de API aqui…';
+          }
+          if (clearWrap) clearWrap.style.display = info.source === 'ui' ? '' : 'none';
+          if (clearCheck) clearCheck.checked = false;
+        });
+      }
+
+      // Atualiza o card de cota / IA ativa na barra lateral
+      if (activeSupportsUsage) {
+        if (sbRefreshBtn) sbRefreshBtn.style.display = '';
+        loadUsage(false);
+      } else {
+        if (sbRefreshBtn) sbRefreshBtn.style.display = 'none';
+        if (sbQuotaTitle) sbQuotaTitle.textContent = `IA ativa: ${data.ai_provider_short}`;
+        if (sbQuotaBody) {
+          const kindLabel = data.ai_provider_kind === 'cli' ? 'CLI local' : 'API direta';
+          sbQuotaBody.innerHTML = `<span translate="no">${escapeHtml(data.score_model || '')}</span> · ${kindLabel}`;
+        }
+      }
+    }
+
+    async function persistSettingsNow({ silent = false } = {}) {
+      if (!settingsForm) return;
+      if (settingsDebounceTimer) {
+        clearTimeout(settingsDebounceTimer);
+        settingsDebounceTimer = null;
+      }
+      if (settingsSaving) {
+        settingsPendingSave = true;
+        return;
+      }
+
+      const fd = new FormData(settingsForm);
+      const selectedProvider = String(fd.get('ai_provider') || activeProvider);
+      const waitingForApiKey = !isApiProviderReadyInForm(selectedProvider);
+      if (waitingForApiKey) {
+        // Preserva o provider ativo no servidor enquanto o usuário ainda não informou a chave da API selecionada
+        fd.set('ai_provider', activeProvider);
+      }
+
+      const sentKeys = {
+        gemini_api: String(fd.get('gemini_api_key') || '').trim(),
+        openai_api: String(fd.get('openai_api_key') || '').trim(),
+        anthropic_api: String(fd.get('anthropic_api_key') || '').trim(),
+      };
+
+      settingsSaving = true;
+      setInlineError(settingsFolderError, '');
+      setInlineError(settingsAiError, '');
+      setSettingsStatus('Salvando…', 'saving');
+
+      try {
+        const res = await fetch('/api/preferences', {
+          method: 'POST',
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao salvar configurações.');
+
+        syncAIProviderUI(data, sentKeys);
+        // Evita sobrescrever campo de pasta caso o usuário ainda esteja digitando nele
+        const activeEl = document.activeElement;
+        const prevProfileVal = settingsProfileInput ? settingsProfileInput.value : '';
+        const prevPdfVal = settingsPdfInput ? settingsPdfInput.value : '';
+        syncFolderUI(data);
+        if (settingsProfileInput && activeEl === settingsProfileInput) {
+          settingsProfileInput.value = prevProfileVal;
+        }
+        if (settingsPdfInput && activeEl === settingsPdfInput) {
+          settingsPdfInput.value = prevPdfVal;
+        }
+
+        if (waitingForApiKey) {
+          setSettingsStatus('✓ Salvo (cole a chave para ativar a API selecionada)', 'warn');
+        } else {
+          setSettingsStatus('✓ Salvo automaticamente', 'saved');
+        }
+      } catch (err) {
+        settingsForm.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+          cb.checked = false;
+        });
+        const msg = err.message || 'Erro ao salvar configurações.';
+        if (msg.toLowerCase().includes('pasta') || msg.toLowerCase().includes('pdf')) {
+          setInlineError(settingsFolderError, msg);
+        } else {
+          setInlineError(settingsAiError, msg);
+        }
+        setSettingsStatus('Não foi possível salvar.', 'error');
+        if (!silent) showToast(msg, true);
+      } finally {
+        settingsSaving = false;
+        if (settingsPendingSave) {
+          settingsPendingSave = false;
+          persistSettingsNow({ silent: true });
+        }
+      }
+    }
+
+    function scheduleSettingsAutoSave(delayMs = 600) {
+      if (settingsDebounceTimer) clearTimeout(settingsDebounceTimer);
+      setSettingsStatus('Alteração pendente…', 'saving');
+      settingsDebounceTimer = setTimeout(() => {
+        settingsDebounceTimer = null;
+        persistSettingsNow({ silent: true });
+      }, delayMs);
+    }
+
+    providerRadios.forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        setInlineError(settingsAiError, '');
+        showProviderPane(radio.value);
+        if (radio.value === 'agy') loadUsage(false);
+        if (isApiProviderReadyInForm(radio.value)) {
+          persistSettingsNow();
+        } else {
+          setSettingsStatus('Cole a chave de API abaixo para ativar este provider.', 'warn');
+          const keyInput = document.getElementById(`settings-${radio.value}-key`);
+          if (keyInput) keyInput.focus();
+        }
+      });
+    });
+
+    effortRadios.forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (radio.checked) persistSettingsNow();
+      });
+    });
+
+    if (settingsForm) {
+      settingsForm.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          if (cb.checked) persistSettingsNow();
+        });
+      });
+
+      settingsForm.querySelectorAll('input[type="text"], input[type="password"]').forEach((input) => {
+        input.addEventListener('input', () => {
+          scheduleSettingsAutoSave(input.type === 'password' ? 450 : 650);
+        });
+        input.addEventListener('change', () => {
+          persistSettingsNow({ silent: true });
+        });
+      });
+
+      settingsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        persistSettingsNow();
+      });
+    }
 
     function closeSettingsDialog() {
+      if (settingsDebounceTimer) {
+        persistSettingsNow({ silent: true });
+      }
       if (settingsModal && settingsModal.open) settingsModal.close();
     }
 
     if (openSettingsBtn && settingsModal) {
       openSettingsBtn.addEventListener('click', () => {
         setInlineError(settingsFolderError, '');
+        setInlineError(settingsAiError, '');
+        setSettingsStatus('As alterações são salvas automaticamente.');
         if (settingsProfileInput) settingsProfileInput.value = folderState.profileDir;
         if (settingsPdfInput) settingsPdfInput.value = folderState.pdfOutputDir;
+        providerRadios.forEach((r) => {
+          r.checked = r.value === activeProvider;
+        });
+        showProviderPane(activeProvider);
         settingsModal.showModal();
-        loadUsage(false);
+        if (activeProvider === 'agy') loadUsage(false);
       });
       settingsModal.addEventListener('close', () => {
+        if (settingsDebounceTimer) {
+          persistSettingsNow({ silent: true });
+        }
         openSettingsBtn.focus();
       });
       settingsModal.addEventListener('click', (e) => {
@@ -3276,7 +3862,6 @@
       });
     }
     if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', closeSettingsDialog);
-    if (cancelSettingsBtn) cancelSettingsBtn.addEventListener('click', closeSettingsDialog);
 
     // 7. Consulta assíncrona de cota disponível dos modelos (`GET /api/usage`)
     const sbQuotaBody = document.getElementById('sidebar-quota-body');
@@ -3307,18 +3892,18 @@
     function renderUsageUI(data) {
       const groups = (data && data.groups) || [];
       if (!groups.length) {
-        if (sbQuotaBody) sbQuotaBody.textContent = 'Cota indisponível.';
+        if (activeSupportsUsage && sbQuotaBody) sbQuotaBody.textContent = 'Cota indisponível.';
         if (modalUsageContainer) modalUsageContainer.textContent = 'Nenhum dado de cota retornado.';
         return;
       }
 
       // Na barra lateral, prioriza o grupo Gemini (ou o 1º disponível)
       const primary = groups.find((g) => g.name.toLowerCase().includes('gemini')) || groups[0];
-      if (sbQuotaTitle) {
+      if (activeSupportsUsage && sbQuotaTitle) {
         const shortName = primary.name.toLowerCase().includes('gemini') ? 'Gemini' : primary.name;
         sbQuotaTitle.textContent = `Cota ${shortName}`;
       }
-      if (sbQuotaBody) {
+      if (activeSupportsUsage && sbQuotaBody) {
         sbQuotaBody.innerHTML = primary.buckets.map((b) => `
           <div class="quota-mini-row" title="${escapeHtml(b.label)}${b.reset_time ? ' · ' + escapeHtml(formatResetTime(b.reset_time)) : ''}">
             <span>${escapeHtml(b.label)}</span>
@@ -3369,7 +3954,7 @@
         renderUsageUI(data);
         if (forceRefresh) showToast('Cota dos modelos atualizada.');
       } catch (err) {
-        if (sbQuotaBody) sbQuotaBody.textContent = 'Cota indisponível no momento.';
+        if (activeSupportsUsage && sbQuotaBody) sbQuotaBody.textContent = 'Cota indisponível no momento.';
         if (modalUsageContainer) modalUsageContainer.textContent = err.message || 'Erro ao consultar cota.';
       } finally {
         usageLoading = false;
@@ -3383,41 +3968,8 @@
 
     if (sbRefreshBtn) sbRefreshBtn.addEventListener('click', () => loadUsage(true));
     if (modalRefreshBtn) modalRefreshBtn.addEventListener('click', () => loadUsage(true));
-    loadUsage(false);
-
-    if (settingsForm) {
-      settingsForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        setInlineError(settingsFolderError, '');
-        if (saveSettingsBtn) {
-          saveSettingsBtn.disabled = true;
-          saveSettingsBtn.textContent = 'Salvando…';
-        }
-        try {
-          const res = await fetch('/api/preferences', {
-            method: 'POST',
-            body: new FormData(settingsForm),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Erro ao salvar configurações.');
-          if (summaryPill) {
-            summaryPill.textContent = `${cap(data.score_effort)} / ${cap(data.tailor_effort)}`;
-          }
-          if (scoreModelHint) scoreModelHint.textContent = data.score_model;
-          if (tailorModelHint) tailorModelHint.textContent = data.tailor_model;
-          syncFolderUI(data);
-          closeSettingsDialog();
-          showToast('Configurações salvas!');
-        } catch (err) {
-          setInlineError(settingsFolderError, err.message || 'Erro ao salvar configurações.');
-          showToast(err.message || 'Erro ao salvar configurações.', true);
-        } finally {
-          if (saveSettingsBtn) {
-            saveSettingsBtn.disabled = false;
-            saveSettingsBtn.textContent = 'Salvar configurações';
-          }
-        }
-      });
+    if (activeSupportsUsage) {
+      loadUsage(false);
     }
   </script>
 </body>

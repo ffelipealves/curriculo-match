@@ -474,6 +474,7 @@ def test_duplicate_submit_retry_and_orphan_recovery(tmp_path: Path, monkeypatch)
 def test_effort_preferences_and_model_resolution(tmp_path: Path, monkeypatch) -> None:
     assert resolve_model_for_effort("gemini-4-neon-medium", "low") == "gemini-4-neon-low"
     assert resolve_model_for_effort("gemini-4-neon-medium", "high") == "gemini-4-neon-high"
+    assert resolve_model_for_effort("gemini-4-neon", "high") == "gemini-4-neon-high"
     assert resolve_model_for_effort("", "low") == ""
 
     web_module, test_settings, queue = _setup_web(tmp_path, monkeypatch)
@@ -492,13 +493,17 @@ def test_effort_preferences_and_model_resolution(tmp_path: Path, monkeypatch) ->
     bad = client.post("/api/preferences", data={"score_effort": "turbo", "tailor_effort": "medium"})
     assert bad.status_code == 400
 
-    # Salva Score=high e Currículo=low
-    save = client.post("/api/preferences", data={"score_effort": "high", "tailor_effort": "low"})
+    # Salva Score=high e Currículo=low (e garante que o campo agy_model exposto vem sem sufixo -medium)
+    save = client.post(
+        "/api/preferences",
+        data={"score_effort": "high", "tailor_effort": "low", "agy_model": "gemini-4-neon-medium"},
+    )
     assert save.status_code == 200
     assert save.json()["score_effort"] == "high"
     assert save.json()["tailor_effort"] == "low"
-    assert save.json()["score_model"].endswith("-high")
-    assert save.json()["tailor_model"].endswith("-low")
+    assert save.json()["models"]["agy_model"] == "gemini-4-neon"
+    assert save.json()["score_model"] == "gemini-4-neon-high"
+    assert save.json()["tailor_model"] == "gemini-4-neon-low"
 
     # Confirma que a Home reflete as preferências e que os workers usam os esforços salvos
     assert "High / Low" in client.get("/").text
@@ -674,3 +679,276 @@ def test_api_pick_folder(tmp_path: Path, monkeypatch) -> None:
     r3 = client.post("/api/pick-folder", data={})
     assert r3.status_code == 501
     assert "Sem display" in r3.json()["error"]
+
+
+def test_multi_provider_preferences_api_keys_masking_and_validation(tmp_path: Path, monkeypatch) -> None:
+    web_module, test_settings, _ = _setup_web(tmp_path, monkeypatch)
+    # Garante ambiente limpo de chaves do .env do desenvolvedor
+    clean_settings = replace(
+        test_settings,
+        ai_provider="agy",
+        gemini_api_key="",
+        openai_api_key="",
+        anthropic_api_key="",
+    )
+    monkeypatch.setattr(web_module, "settings", clean_settings)
+    client = TestClient(app)
+
+    # 1. Trocar para CLI local (`codex` ou `claude`) funciona sem chave de API
+    codex_res = client.post(
+        "/api/preferences",
+        data={
+            "ai_provider": "codex",
+            "codex_model": "o4-mini",
+            "score_effort": "low",
+            "tailor_effort": "high",
+        },
+    )
+    assert codex_res.status_code == 200
+    codex_data = codex_res.json()
+    assert codex_data["ai_provider"] == "codex"
+    assert codex_data["ai_provider_short"] == "codex"
+    assert codex_data["supports_usage"] is False
+    assert codex_data["score_model"] == "o4-mini (low)"
+    assert codex_data["tailor_model"] == "o4-mini (high)"
+
+    # 2. Trocar para Gemini API sem chave é bloqueado (400)
+    no_key = client.post("/api/preferences", data={"ai_provider": "gemini_api"})
+    assert no_key.status_code == 400
+    assert "chave de API" in no_key.json()["error"]
+
+    # 3. Salvar Gemini API com chave: nunca vaza a chave pura no JSON nem no HTML
+    secret_key = "AIzaSyTestSecretKey1234567890"
+    gemini_res = client.post(
+        "/api/preferences",
+        data={
+            "ai_provider": "gemini_api",
+            "gemini_api_model": "gemini-2.5-pro",
+            "gemini_api_key": secret_key,
+        },
+    )
+    assert gemini_res.status_code == 200
+    gdata = gemini_res.json()
+    assert secret_key not in gemini_res.text
+    assert gdata["ai_provider"] == "gemini_api"
+    assert gdata["score_model"] == "gemini-2.5-pro"
+    assert gdata["api_keys"]["gemini_api"] == {
+        "configured": True,
+        "source": "ui",
+        "hint": "AIza…7890",
+    }
+    assert secret_key not in client.get("/").text
+
+    # Atualizar esforço sem reenviar a chave mantém a chave salva
+    keep_key = client.post("/api/preferences", data={"score_effort": "medium", "tailor_effort": "medium"})
+    assert keep_key.status_code == 200
+    assert keep_key.json()["api_keys"]["gemini_api"]["configured"] is True
+
+    # 4. OpenAI API compatível com Base URL local (ex: Ollama) funciona sem chave
+    ollama_res = client.post(
+        "/api/preferences",
+        data={
+            "ai_provider": "openai_api",
+            "openai_base_url": "http://localhost:11434/v1",
+            "openai_api_model": "qwen2.5:14b",
+        },
+    )
+    assert ollama_res.status_code == 200
+    assert ollama_res.json()["openai_base_url"] == "http://localhost:11434/v1"
+    assert ollama_res.json()["score_model"] == "qwen2.5:14b"
+
+    # Base URL inválida é rejeitada
+    bad_url = client.post(
+        "/api/preferences",
+        data={"ai_provider": "openai_api", "openai_base_url": "ftp://invalido"},
+    )
+    assert bad_url.status_code == 400
+
+    # 5. Limpar chave salva da UI volta source para 'none'
+    clear_res = client.post(
+        "/api/preferences",
+        data={"ai_provider": "claude", "clear_gemini_api_key": "1"},
+    )
+    assert clear_res.status_code == 200
+    assert clear_res.json()["ai_provider"] == "claude"
+    assert clear_res.json()["api_keys"]["gemini_api"]["configured"] is False
+
+
+def test_codex_and_claude_cli_runners_strip_api_keys_and_parse_json(tmp_path: Path, monkeypatch) -> None:
+    import io
+    import json
+    import src.ai as ai_module
+
+    sample = _sample_analise(nota=91, empresa="CLI Corp")
+    sample_json = sample.model_dump_json()
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-should-not-leak-to-codex")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-should-not-leak-to-claude")
+
+    # --- 1. Testa Codex CLI ---
+    codex_calls: list[dict] = []
+
+    class FakeCodexProc:
+        def __init__(self, cmd, cwd=None, env=None, stdin=None, stdout=None, stderr=None, text=None, bufsize=None):
+            codex_calls.append({"cmd": cmd, "env": env})
+            schema_idx = cmd.index("--output-schema") + 1
+            out_idx = cmd.index("--output-last-message") + 1
+            schema_data = json.loads(Path(cmd[schema_idx]).read_text(encoding="utf-8"))
+            # Modo estrito OpenAI: additionalProperties=False e todos os campos em required
+            assert schema_data["additionalProperties"] is False
+            assert set(schema_data["required"]) == set(schema_data["properties"].keys())
+            Path(cmd[out_idx]).write_text(sample_json, encoding="utf-8")
+
+            self.stdin = io.StringIO()
+            self.stdout = io.StringIO(
+                json.dumps({"type": "thread.started"}) + "\n"
+                + json.dumps({"type": "turn.started"}) + "\n"
+                + json.dumps({"type": "turn.completed"}) + "\n"
+            )
+            self.stderr = io.StringIO("")
+
+        def wait(self):
+            return 0
+
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(ai_module.subprocess, "Popen", FakeCodexProc)
+    cfg_codex = replace(
+        get_settings(),
+        preferences_path=tmp_path / "prefs-codex.json",
+        ai_provider="codex",
+        codex_model="gpt-5-codex",
+    )
+    progress_events: list[tuple[str, int]] = []
+    res_codex = ai_module.run_structured(
+        "Avalie a vaga",
+        AnaliseVaga,
+        cfg_codex,
+        effort="high",
+        on_progress=lambda m, p: progress_events.append((m, p)),
+    )
+    assert res_codex.empresa == "CLI Corp"
+    assert res_codex.nota_geral == 91
+    assert "OPENAI_API_KEY" not in codex_calls[0]["env"]
+    assert "exec" in codex_calls[0]["cmd"]
+    assert 'model_reasoning_effort="high"' in codex_calls[0]["cmd"]
+    assert any("Codex" in m for m, _ in progress_events)
+
+    # --- 2. Testa Claude Code CLI ---
+    claude_calls: list[dict] = []
+
+    class FakeClaudeProc:
+        def __init__(self, cmd, cwd=None, env=None, stdin=None, stdout=None, stderr=None, text=None):
+            claude_calls.append({"cmd": cmd, "env": env})
+            self.returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            claude_calls[-1]["stdin_input"] = input
+            envelope = {
+                "session_id": "sess-123",
+                "is_error": False,
+                "structured_output": sample.model_dump(),
+            }
+            return json.dumps(envelope), ""
+
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(ai_module.subprocess, "Popen", FakeClaudeProc)
+    cfg_claude = replace(
+        get_settings(),
+        preferences_path=tmp_path / "prefs-claude.json",
+        ai_provider="claude",
+        claude_model="sonnet",
+    )
+    res_claude = ai_module.run_structured("Avalie a vaga", AnaliseVaga, cfg_claude, effort="low")
+    assert res_claude.empresa == "CLI Corp"
+    assert "ANTHROPIC_API_KEY" not in claude_calls[0]["env"]
+    assert "--bare" not in claude_calls[0]["cmd"]
+    assert "--json-schema" in claude_calls[0]["cmd"]
+    assert "--effort" in claude_calls[0]["cmd"]
+    assert claude_calls[0]["stdin_input"] == "Avalie a vaga"
+
+
+def test_direct_api_runners_gemini_openai_anthropic(tmp_path: Path, monkeypatch) -> None:
+    import httpx
+    import src.ai as ai_module
+
+    sample = _sample_analise(nota=89, empresa="API Corp")
+    sample_json = sample.model_dump_json()
+    captured_requests: list[dict] = []
+
+    class FakeResponse:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+            self.reason_phrase = "OK"
+            self.text = str(payload)
+
+        def json(self):
+            return self._payload
+
+    def fake_post(url: str, *, headers=None, json=None, timeout=None):
+        captured_requests.append({"url": url, "headers": headers or {}, "json": json or {}})
+        if "generativelanguage.googleapis.com" in url:
+            return FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": sample_json}]}}]})
+        if "/chat/completions" in url:
+            return FakeResponse(200, {"choices": [{"message": {"content": sample_json}}]})
+        if "api.anthropic.com" in url:
+            return FakeResponse(
+                200,
+                {"content": [{"type": "tool_use", "name": "emit_structured_output", "input": sample.model_dump()}]},
+            )
+        raise AssertionError(f"URL inesperada: {url}")
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    # 1. Google Gemini API
+    cfg_gemini = replace(
+        get_settings(),
+        preferences_path=tmp_path / "prefs-g.json",
+        ai_provider="gemini_api",
+        gemini_api_key="AIza-fake-key",
+        gemini_api_model="gemini-2.5-flash",
+    )
+    out_g = ai_module.run_structured("Prompt teste", AnaliseVaga, cfg_gemini)
+    assert out_g.empresa == "API Corp"
+    assert captured_requests[-1]["headers"]["x-goog-api-key"] == "AIza-fake-key"
+    assert captured_requests[-1]["json"]["generationConfig"]["responseMimeType"] == "application/json"
+
+    # 2. OpenAI API (modelo padrão não envia reasoning_effort; modelo o4 envia)
+    cfg_openai = replace(
+        get_settings(),
+        preferences_path=tmp_path / "prefs-o.json",
+        ai_provider="openai_api",
+        openai_api_key="sk-fake-key",
+        openai_api_model="gpt-4.1-mini",
+    )
+    out_o = ai_module.run_structured("Prompt teste", AnaliseVaga, cfg_openai, effort="high")
+    assert out_o.empresa == "API Corp"
+    assert captured_requests[-1]["headers"]["Authorization"] == "Bearer sk-fake-key"
+    assert captured_requests[-1]["json"]["response_format"]["json_schema"]["strict"] is True
+    assert "reasoning_effort" not in captured_requests[-1]["json"]
+
+    cfg_openai_reasoning = replace(cfg_openai, openai_api_model="o4-mini")
+    ai_module.run_structured("Prompt teste", AnaliseVaga, cfg_openai_reasoning, effort="high")
+    assert captured_requests[-1]["json"]["reasoning_effort"] == "high"
+
+    # 3. Anthropic API (usa tool_choice forçado)
+    cfg_anthropic = replace(
+        get_settings(),
+        preferences_path=tmp_path / "prefs-a.json",
+        ai_provider="anthropic_api",
+        anthropic_api_key="sk-ant-fake-key",
+        anthropic_api_model="claude-sonnet-4-5",
+    )
+    out_a = ai_module.run_structured("Prompt teste", AnaliseVaga, cfg_anthropic)
+    assert out_a.empresa == "API Corp"
+    assert captured_requests[-1]["headers"]["x-api-key"] == "sk-ant-fake-key"
+    assert captured_requests[-1]["json"]["tool_choice"] == {"type": "tool", "name": "emit_structured_output"}
+
+    # 4. Erro claro quando falta chave de API
+    cfg_missing = replace(cfg_gemini, gemini_api_key="")
+    with pytest.raises(AIError, match="GEMINI_API_KEY"):
+        ai_module.run_structured("Prompt teste", AnaliseVaga, cfg_missing)
