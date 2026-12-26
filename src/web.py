@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 import shutil
 import subprocess
@@ -10,11 +12,19 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from src.ai import AIError, fetch_usage, run_structured
+from src.events import event_hub
 from src.config import (
     API_PROVIDERS,
     DEFAULT_OPENAI_BASE_URL,
@@ -239,6 +249,8 @@ def _is_run_busy(run: RunRecord) -> bool:
 def _serialize_summary(r: RunSummary) -> dict:
     return {
         "run_id": r.run_id,
+        "created_at": r.created_at,
+        "updated_at": r.updated_at,
         "status": r.status,
         "is_busy": r.is_busy,
         "is_initial_loading": r.is_initial_loading,
@@ -255,6 +267,53 @@ def _serialize_summary(r: RunSummary) -> dict:
         "has_resume": r.has_resume,
         "pdf_pages": r.pdf_pages,
     }
+
+
+def _serialize_run_detail(run: RunRecord) -> dict:
+    ats_coverage = (
+        compute_ats_coverage(run.analise.palavras_chave_vaga, run.curriculo)
+        if run.analise and run.has_resume
+        else None
+    )
+    busy = _is_run_busy(run)
+    return {
+        "run_id": run.run_id,
+        "created_at": run.created_at,
+        "updated_at": run.updated_at,
+        "status": run.status,
+        "is_busy": busy,
+        "is_initial_loading": busy and run.analise is None,
+        "has_analysis": run.analise is not None,
+        "has_resume": run.has_resume,
+        "progress_percent": run.progress_percent,
+        "progress_message": run.progress_message,
+        "started_at": run.started_at,
+        "error_message": run.error_message,
+        "label": run.label,
+        "empresa_informada": run.empresa_informada,
+        "vaga_texto": run.vaga_texto,
+        "analise": run.analise.model_dump() if run.analise else None,
+        "curriculo": run.curriculo.model_dump() if run.curriculo else None,
+        "ats_coverage": ats_coverage,
+        "pdf_pages": run.pdf_pages,
+        "exported_pdf_path": run.exported_pdf_path,
+        "exported_cover_pdf_path": run.exported_cover_pdf_path,
+    }
+
+
+def _build_status_payload() -> dict:
+    runs = list_runs(settings)
+    return {
+        "now": time.time(),
+        "has_busy": any(r.is_busy for r in runs),
+        "min_job_chars": MIN_JOB_CHARS,
+        "runs": [_serialize_summary(r) for r in runs],
+    }
+
+
+def _spa_index_path() -> Path | None:
+    candidate = settings.project_dir / "frontend" / "dist" / "index.html"
+    return candidate if candidate.is_file() else None
 
 
 def _render_page(
@@ -330,8 +389,21 @@ def favicon() -> FileResponse:
     return FileResponse(static_dir / "favicon.png", media_type="image/png")
 
 
-@app.get("/", response_class=HTMLResponse)
-def home(request: Request, queued: int = 0) -> HTMLResponse:
+@app.get("/assets/{asset_path:path}", include_in_schema=False)
+def frontend_assets(asset_path: str) -> FileResponse:
+    assets_root = (settings.project_dir / "frontend" / "dist" / "assets").resolve()
+    target = (assets_root / asset_path).resolve()
+    if not str(target).startswith(str(assets_root)) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Asset não encontrado.")
+    return FileResponse(target, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/", response_model=None)
+def home(request: Request, queued: int = 0, legacy: int = 0) -> Response:
+    if not legacy:
+        spa_index = _spa_index_path()
+        if spa_index is not None:
+            return FileResponse(spa_index, headers={"Cache-Control": "no-store"})
     notice = None
     if queued == 1:
         notice = "1 vaga adicionada à fila! Você já pode colar outra abaixo ou acompanhar na barra lateral."
@@ -342,16 +414,198 @@ def home(request: Request, queued: int = 0) -> HTMLResponse:
 
 @app.get("/api/status")
 def api_status() -> JSONResponse:
-    """Endpoint leve consultado pelo frontend enquanto houver qualquer vaga carregando."""
-    runs = list_runs(settings)
+    """Endpoint leve com o snapshot atual de todas as vagas."""
     return JSONResponse(
-        {
-            "now": time.time(),
-            "has_busy": any(r.is_busy for r in runs),
-            "runs": [_serialize_summary(r) for r in runs],
-        },
+        _build_status_payload(),
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.get("/api/runs")
+def api_list_runs() -> JSONResponse:
+    """Lista todas as vagas (alias semântico de /api/status para o frontend SPA)."""
+    return JSONResponse(
+        _build_status_payload(),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/events")
+async def api_events(request: Request, once: int = 0) -> StreamingResponse:
+    """
+    Stream Server-Sent Events (SSE) empurrando atualizações em tempo real
+    sempre que qualquer vaga muda de status, progresso ou é criada/excluída.
+    """
+
+    async def event_stream():
+        initial = json.dumps(_build_status_payload(), ensure_ascii=False)
+        yield f"event: status\ndata: {initial}\n\n"
+        if once:
+            return
+
+        loop = asyncio.get_running_loop()
+        token = event_hub.subscribe(loop)
+        _, queue = token
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    await asyncio.wait_for(queue.get(), timeout=15.0)
+                    payload = json.dumps(_build_status_payload(), ensure_ascii=False)
+                    yield f"event: status\ndata: {payload}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        except asyncio.CancelledError:
+            pass
+        finally:
+            event_hub.unsubscribe(token)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.get("/api/runs/{run_id}")
+def api_get_run(run_id: str) -> JSONResponse:
+    """Retorna todos os detalhes de uma análise (score, currículo, cover letter, ATS)."""
+    try:
+        run = load_run(run_id, settings)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="Esta análise não foi encontrada.") from exc
+    return JSONResponse(
+        {"now": time.time(), "run": _serialize_run_detail(run)},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/runs/{run_id}/generate")
+def api_generate_resume(
+    run_id: str,
+    submission_id: str = Form(default=""),
+) -> JSONResponse:
+    """Enfileira geração/regeração de currículo + cover letter via JSON API."""
+    try:
+        run = load_run(run_id, settings)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="Esta análise não foi encontrada.") from exc
+
+    if _is_run_busy(run):
+        return JSONResponse(
+            {"error": "Esta vaga já está sendo processada pela IA. Aguarde concluir."},
+            status_code=409,
+        )
+
+    if run.analise is None:
+        return JSONResponse(
+            {"error": "A análise da vaga precisa ser concluída antes de gerar o currículo."},
+            status_code=409,
+        )
+
+    if not job_queue.enqueue_tailor(run_id, settings, ai_runner=run_structured):
+        return JSONResponse(
+            {"error": "Esta vaga já está sendo processada pela IA."},
+            status_code=409,
+        )
+
+    updated = load_run(run_id, settings)
+    return JSONResponse(
+        {"run": _serialize_run_detail(updated)},
+        status_code=202,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/runs/{run_id}/retry")
+def api_retry_analysis(run_id: str) -> JSONResponse:
+    """Reenfileira a análise de uma vaga após erro."""
+    try:
+        run = load_run(run_id, settings)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="Esta análise não foi encontrada.") from exc
+
+    if _is_run_busy(run):
+        return JSONResponse(
+            {"error": "Esta vaga já está sendo processada pela IA."},
+            status_code=409,
+        )
+
+    job_queue.enqueue_analysis(run_id, settings, ai_runner=run_structured)
+    updated = load_run(run_id, settings)
+    return JSONResponse(
+        {"run": _serialize_run_detail(updated)},
+        status_code=202,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/runs/{run_id}/update-job")
+def api_update_job(
+    run_id: str,
+    vaga_texto: str = Form(default=""),
+    acao: str = Form(default="regenerate"),
+) -> JSONResponse:
+    """Atualiza vaga.txt e reenfileira reanálise ou regeração do currículo."""
+    try:
+        run = load_run(run_id, settings)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail="Esta análise não foi encontrada.") from exc
+
+    if _is_run_busy(run):
+        return JSONResponse(
+            {"error": "Não é possível editar esta vaga enquanto a IA ainda está processando."},
+            status_code=409,
+        )
+
+    cleaned = sanitize_job_text(vaga_texto)
+    if len(cleaned) < MIN_JOB_CHARS:
+        return JSONResponse(
+            {
+                "error": f"A descrição editada precisa ter pelo menos {MIN_JOB_CHARS} caracteres (atual: {len(cleaned)})."
+            },
+            status_code=400,
+        )
+
+    update_job_text(run_id, cleaned, settings)
+    if acao == "reanalyze" or run.analise is None:
+        job_queue.enqueue_analysis(run_id, settings, ai_runner=run_structured)
+        next_tab = "score"
+    else:
+        job_queue.enqueue_tailor(run_id, settings, ai_runner=run_structured)
+        next_tab = "curriculo"
+
+    updated = load_run(run_id, settings)
+    return JSONResponse(
+        {"run": _serialize_run_detail(updated), "next_tab": next_tab},
+        status_code=202,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.delete("/api/runs/{run_id}")
+def api_delete_run(run_id: str) -> JSONResponse:
+    """Exclui uma análise salva via JSON API (bloqueado se is_busy)."""
+    try:
+        run = load_run(run_id, settings)
+    except FileNotFoundError:
+        return JSONResponse({"deleted": True, "run_id": run_id})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if _is_run_busy(run):
+        return JSONResponse(
+            {"error": "Não é possível excluir esta vaga enquanto a IA ainda está processando."},
+            status_code=409,
+        )
+
+    delete_run(run_id, settings)
+    return JSONResponse({"deleted": True, "run_id": run_id}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/usage")
@@ -566,14 +820,19 @@ def api_analyze(
     )
 
 
-@app.get("/runs/{run_id}", response_class=HTMLResponse)
+@app.get("/runs/{run_id}", response_model=None)
 def view_run(
     request: Request,
     run_id: str,
     tab: str = "score",
     queued: int = 0,
     busy_msg: int = 0,
-) -> HTMLResponse:
+    legacy: int = 0,
+) -> Response:
+    if not legacy:
+        spa_index = _spa_index_path()
+        if spa_index is not None:
+            return FileResponse(spa_index, headers={"Cache-Control": "no-store"})
     try:
         run = load_run(run_id, settings)
     except (FileNotFoundError, ValueError):

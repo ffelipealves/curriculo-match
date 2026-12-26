@@ -287,10 +287,14 @@ def test_ajax_multi_job_min_chars_company_override_and_sidebar_lock(tmp_path: Pa
 
     assert started.wait(timeout=3)
 
-    # 3. Na Home, os itens em análise inicial aparecem bloqueados (is-locked) na sidebar
-    home_html = client.get("/").text
-    assert 'class="history-item  is-locked"' in home_html
-    assert 'aria-disabled="true"' in home_html
+    # 3. Na API /api/runs, os itens em análise inicial aparecem bloqueados (is_initial_loading=True)
+    runs_snapshot = client.get("/api/runs").json()
+    assert runs_snapshot["has_busy"] is True
+    assert all(r["is_initial_loading"] is True for r in runs_snapshot["runs"])
+    # E na rota legada (?legacy=1), o HTML renderizado também marca is-locked
+    legacy_html = client.get("/?legacy=1").text
+    assert 'class="history-item  is-locked"' in legacy_html
+    assert 'aria-disabled="true"' in legacy_html
 
     # 4. Ações inseguras continuam bloqueadas no backend (409)
     id1 = d1["run"]["run_id"]
@@ -373,7 +377,7 @@ def test_generate_resume_keeps_sidebar_clickable_and_exports_pdf_and_cover(tmp_p
     assert pdf_res.headers["cache-control"] == "no-store"
     assert pdf_res.content.startswith(b"%PDF")
 
-    cover_tab = client.get(f"/runs/{run_id}?tab=cover")
+    cover_tab = client.get(f"/runs/{run_id}?tab=cover&legacy=1")
     assert cover_tab.status_code == 200
     assert 'class="card tab-panel active" data-tab-panel="cover"' in cover_tab.text
 
@@ -398,7 +402,11 @@ def test_generate_resume_keeps_sidebar_clickable_and_exports_pdf_and_cover(tmp_p
     assert cover_pdf_post.content.startswith(b"%PDF")
     assert "Texto revisado manualmente" in load_run(run_id, test_settings).curriculo.cover_letter
 
-    gaps_tab = client.get(f"/runs/{run_id}?tab=gaps")
+    detail_data = client.get(f"/api/runs/{run_id}").json()["run"]
+    assert detail_data["ats_coverage"]["matched"] == 7
+    assert detail_data["ats_coverage"]["total"] == 7
+    assert detail_data["ats_coverage"]["percent"] == 100
+    gaps_tab = client.get(f"/runs/{run_id}?tab=gaps&legacy=1")
     assert gaps_tab.status_code == 200
     assert "7/7 no currículo (100%)" in gaps_tab.text
     assert "chip-matched" in gaps_tab.text
@@ -505,8 +513,9 @@ def test_effort_preferences_and_model_resolution(tmp_path: Path, monkeypatch) ->
     assert save.json()["score_model"] == "gemini-4-neon-high"
     assert save.json()["tailor_model"] == "gemini-4-neon-low"
 
-    # Confirma que a Home reflete as preferências e que os workers usam os esforços salvos
-    assert "High / Low" in client.get("/").text
+    # Confirma que a API e a rota legada refletem as preferências e que os workers usam os esforços salvos
+    assert client.get("/api/preferences").json()["score_effort"] == "high"
+    assert "High / Low" in client.get("/?legacy=1").text
 
     res = client.post("/api/analyze", data={"empresa": "Demo", "vaga_texto": LONG_VAGA_A, "submission_id": "pref-1"})
     run_id = res.json()["run"]["run_id"]
@@ -570,11 +579,11 @@ def test_folder_preferences_validation_modal_flag_and_pdf_export(tmp_path: Path,
     web_module, test_settings, queue = _setup_web(tmp_path, monkeypatch)
     client = TestClient(app)
 
-    # 1. Inicialmente sem pdf_output_dir -> folders_ready=False e página sinaliza modal
+    # 1. Inicialmente sem pdf_output_dir -> folders_ready=False e página legada sinaliza modal
     pref0 = client.get("/api/preferences").json()
     assert pref0["pdf_output_dir"] == ""
     assert pref0["folders_ready"] is False
-    home_html = client.get("/").text
+    home_html = client.get("/?legacy=1").text
     assert 'data-folders-ready="0"' in home_html
     assert 'id="folder-setup-modal"' in home_html
     assert 'id="settings-profile-dir"' in home_html
@@ -616,7 +625,8 @@ def test_folder_preferences_validation_modal_flag_and_pdf_export(tmp_path: Path,
 
     # load_profile_text passa a ler imediatamente da nova pasta configurada
     assert "NOVO_ATUALIZADO" in load_profile_text(test_settings)
-    assert 'data-folders-ready="1"' in client.get("/").text
+    assert client.get("/api/preferences").json()["folders_ready"] is True
+    assert 'data-folders-ready="1"' in client.get("/?legacy=1").text
 
     # Atualizar apenas esforço preserva as pastas salvas
     only_effort = client.post("/api/preferences", data={"score_effort": "high", "tailor_effort": "medium"})
@@ -646,7 +656,9 @@ def test_folder_preferences_validation_modal_flag_and_pdf_export(tmp_path: Path,
     loaded = load_run(run_id, test_settings)
     assert loaded.exported_pdf_path == str(expected_cv)
     assert loaded.exported_cover_pdf_path == str(expected_cl)
-    detail_html = client.get(f"/runs/{run_id}?tab=curriculo").text
+    detail_json = client.get(f"/api/runs/{run_id}").json()["run"]
+    assert detail_json["exported_pdf_path"] == str(expected_cv)
+    detail_html = client.get(f"/runs/{run_id}?tab=curriculo&legacy=1").text
     assert str(expected_cv) in detail_html
 
     # POST /cover-letter/pdf também exporta para a pasta padrão e retorna X-Exported-Path
@@ -952,3 +964,66 @@ def test_direct_api_runners_gemini_openai_anthropic(tmp_path: Path, monkeypatch)
     cfg_missing = replace(cfg_gemini, gemini_api_key="")
     with pytest.raises(AIError, match="GEMINI_API_KEY"):
         ai_module.run_structured("Prompt teste", AnaliseVaga, cfg_missing)
+
+
+def test_spa_serving_rest_api_and_sse_events(tmp_path: Path, monkeypatch) -> None:
+    import json
+    import re
+
+    web_module, test_settings, queue = _setup_web(tmp_path, monkeypatch)
+
+    def instant_ai(prompt: str, response_model, cfg, *, effort: str = "low", on_progress=None):
+        if response_model is AnaliseVaga:
+            return _sample_analise(nota=87, empresa="SPA Corp")
+        return _sample_curriculo()
+
+    monkeypatch.setattr(web_module, "run_structured", instant_ai)
+    client = TestClient(app)
+
+    # 1. SPA build servido em / e /runs/<id> com assets funcionais
+    dist_index = test_settings.project_dir / "frontend" / "dist" / "index.html"
+    if dist_index.is_file():
+        root_res = client.get("/")
+        assert root_res.status_code == 200
+        assert '<div id="root"></div>' in root_res.text
+        asset_match = re.search(r'src="(/assets/[^"]+)"', root_res.text)
+        assert asset_match is not None
+        asset_res = client.get(asset_match.group(1))
+        assert asset_res.status_code == 200
+
+    # 2. Cria uma vaga e testa GET /api/runs, GET /api/runs/{id} e SSE (/api/events?once=1)
+    run_id = create_run(LONG_VAGA_A, _sample_analise(nota=85, empresa="SSE Tech"), test_settings)
+
+    runs_res = client.get("/api/runs")
+    assert runs_res.status_code == 200
+    assert runs_res.json()["runs"][0]["run_id"] == run_id
+
+    detail_res = client.get(f"/api/runs/{run_id}")
+    assert detail_res.status_code == 200
+    detail = detail_res.json()["run"]
+    assert detail["analise"]["empresa"] == "SSE Tech"
+    assert detail["vaga_texto"].strip() == LONG_VAGA_A.strip()
+
+    sse_res = client.get("/api/events?once=1")
+    assert sse_res.status_code == 200
+    assert sse_res.headers["content-type"].startswith("text/event-stream")
+    assert "event: status" in sse_res.text
+    data_line = next(ln for ln in sse_res.text.splitlines() if ln.startswith("data: "))
+    sse_payload = json.loads(data_line.removeprefix("data: "))
+    assert sse_payload["runs"][0]["run_id"] == run_id
+
+    # 3. Editar vaga + reanalisar via API REST
+    upd = client.post(
+        f"/api/runs/{run_id}/update-job",
+        data={"vaga_texto": LONG_VAGA_B, "acao": "reanalyze"},
+    )
+    assert upd.status_code == 202
+    assert upd.json()["next_tab"] == "score"
+    queue.wait_idle(timeout=5)
+    assert load_run(run_id, test_settings).analise.empresa == "SPA Corp"
+
+    # 4. Excluir via DELETE /api/runs/{id}
+    del_res = client.delete(f"/api/runs/{run_id}")
+    assert del_res.status_code == 200
+    assert del_res.json()["deleted"] is True
+    assert client.get(f"/api/runs/{run_id}").status_code == 404

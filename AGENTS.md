@@ -23,25 +23,34 @@ Aplicação web local (Python 3.12 + FastAPI + Jinja2) para:
 | `src/profile.py` | Valida e lê em tempo real os 3 arquivos `.md` do perfil base (`PERFIL-BASE.md`). |
 | `src/prompts.py` | Sanitização da vaga, cálculo de cobertura ATS e prompts das etapas 1 e 2 (com regras anti-alucinação). |
 | `src/ai.py` | Camada multi-provider: CLIs locais (`agy`, `codex`, `claude`) e APIs diretas (`gemini_api`, `openai_api`, `anthropic_api`) + cota (`fetch_usage`). |
+| `src/events.py` | Pub/sub leve e thread-safe (`EventHub`) que notifica conexões SSE (`/api/events`) a cada mudança em disco. |
 | `src/jobs.py` | Fila assíncrona em memória (`ThreadPoolExecutor`, 2 workers) com recuperação de runs órfãos. |
 | `src/pdf.py` | Renderização Jinja2 de currículo e cover letter + exportação PDF A4 via Chrome/Chromium headless (`pypdf` confere 1 página e ativa modo `compact`). |
-| `src/storage.py` | Persistência sem banco de dados em `outputs/<run_id>/` usando escrita atômica (`temp` + `os.replace`). |
-| `src/web.py` | Rotas FastAPI (HTML + API JSON `/api/status`, `/api/usage`, `/api/preferences`, `/api/analyze`, `/api/pick-folder`). |
-| `templates/index.html` | Interface web completa (sidebar, tela de nova análise, abas de resultado e modais nativos `<dialog>`). |
+| `src/storage.py` | Persistência sem banco de dados em `outputs/<run_id>/` usando escrita atômica (`temp` + `os.replace`) e notificação ao `event_hub`. |
+| `src/web.py` | Rotas FastAPI: API REST (`/api/runs`, `/api/runs/{id}`, `/api/preferences`, `/api/usage`, `/api/pick-folder`), SSE (`/api/events`), downloads PDF/HTML e serving do build SPA (`frontend/dist`). |
+| `frontend/` | SPA em **React + Vite + TypeScript + Tailwind CSS** (`src/App.tsx`, `src/api.ts`, `src/components/*`). |
+| `templates/index.html` | Fallback legado SSR (acessível com `?legacy=1` ou caso `frontend/dist` ainda não tenha sido compilado). |
 | `templates/resume.html` | Layout A4 do currículo ATS (suporta modo normal e `compact=True`). |
 | `templates/cover_letter.html` | Layout A4 da Cover Letter no mesmo estilo visual do currículo. |
-| `tests/test_core.py` | Suíte de testes automatizados (`pytest` + `FastAPI TestClient`). |
+| `tests/test_core.py` | Suíte de testes automatizados de backend e API (`pytest` + `FastAPI TestClient`). |
+| `tests/e2e_server.py` | Servidor FastAPI isolado (com IA/cota mockadas) usado pelos testes E2E do Playwright. |
+| `frontend/e2e/` | Suíte de testes E2E no navegador (`Playwright`) cobrindo os fluxos básicos da SPA + SSE. |
 
 ---
 
 ## 3. Comandos essenciais
 
 ```bash
-# Instalar/sincronizar dependências
+# Instalar/sincronizar dependências Python e Frontend
 uv sync
+npm install --prefix frontend
 
-# Rodar servidor local de desenvolvimento
+# Build de produção do frontend (servido automaticamente pelo FastAPI em http://127.0.0.1:8000)
+npm run build --prefix frontend
+
+# Rodar servidor local de desenvolvimento (backend + frontend com hot reload opcional)
 uv run uvicorn src.web:app --reload
+npm run dev --prefix frontend   # opcional em modo dev (porta 5173 com proxy para :8000)
 
 # Rodar todos os testes (requer Chrome/Chromium no PATH para os 3 testes de PDF real)
 uv run pytest -v
@@ -49,8 +58,11 @@ uv run pytest -v
 # Rodar testes sem depender de Chrome/Chromium
 uv run pytest -v -k "not pdf_generation and not exports_pdf and not folder_preferences"
 
-# Validar sintaxe do JavaScript inline de templates/index.html
-.venv/bin/python -c "import re; html = open('templates/index.html').read(); m = re.search(r'<script>(.*)</script>', html, re.S); open('/tmp/check_index.js', 'w').write(m.group(1))" && node --check /tmp/check_index.js && rm -f /tmp/check_index.js
+# Typecheck do frontend TypeScript
+npm run typecheck --prefix frontend
+
+# Testes E2E no navegador (requer `npm run build --prefix frontend` atualizado)
+npm run test:e2e --prefix frontend
 ```
 
 ---

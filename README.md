@@ -24,15 +24,22 @@ Você pode alternar o motor de IA a qualquer momento pela engrenagem (**Configur
 ```bash
 cp .env.example .env   # preencha seus dados de contato e o caminho do currículo base
 uv sync
+npm install --prefix frontend && npm run build --prefix frontend
 uv run uvicorn src.web:app --reload
 ```
 
 Depois abra **http://127.0.0.1:8000** no navegador.
 
+> **Modo desenvolvimento do frontend (hot reload):** rode o backend em um terminal (`uv run uvicorn src.web:app --reload`) e `npm run dev --prefix frontend` em outro (acessando `http://127.0.0.1:5173`, já configurado com proxy para `:8000`).
+
 ### Rodar os testes
 
 ```bash
+# Testes unitários e de API (Python)
 uv run pytest -v
+
+# Testes E2E completos no navegador (Playwright + servidor isolado)
+npm run test:e2e --prefix frontend
 ```
 
 ## Documentação do repositório
@@ -51,11 +58,13 @@ Cada arquivo em `src/` tem **uma única responsabilidade**:
 | `src/schemas.py` | Define com Pydantic o formato exato das 2 respostas da IA (`AnaliseVaga` e `CurriculoAdaptado`). |
 | `src/profile.py` | Lê seus arquivos base (`curriculo/pt-br.md`, `curriculo/en.md`, `experiencias/detalhes-e-metricas.md`) direto da pasta configurada (veja [`PERFIL-BASE.md`](PERFIL-BASE.md)). |
 | `src/ai.py` | Camada multi-provider de IA: CLIs locais (`agy`, `codex`, `claude`) e APIs diretas (Gemini, OpenAI/compatível e Anthropic) com structured output e progresso ao vivo. |
+| `src/events.py` | Pub/sub thread-safe para empurrar atualizações em tempo real via Server-Sent Events (`/api/events`). |
 | `src/jobs.py` | Fila leve em segundo plano (`ThreadPoolExecutor`) que permite enviar várias vagas de uma vez e evita rodar duas operações na mesma vaga. |
 | `src/prompts.py` | Sanitização do texto colado, cálculo de cobertura ATS e os 2 prompts do sistema: avaliar a vaga e adaptar o currículo/cover letter sem alucinar. |
 | `src/pdf.py` | Renderiza `templates/resume.html` e `templates/cover_letter.html` e exporta para PDF A4 via Chrome headless (auto-ajusta currículo para modo compacto se passar de 1 página). |
 | `src/storage.py` | Salva e lista análises (com status/progresso em `meta.json`) em `outputs/` sem precisar de banco de dados. |
-| `src/web.py` | App FastAPI com as rotas assíncronas, `/api/status`, `/api/usage`, `/api/preferences` e a interface (`templates/index.html`). |
+| `src/web.py` | App FastAPI com API REST (`/api/runs`, `/api/preferences`, `/api/usage`), SSE (`/api/events`), downloads de PDF e serving do frontend React. |
+| `frontend/` | Interface SPA em **React + Vite + TypeScript + Tailwind CSS** com auto-save e progresso ao vivo via SSE. |
 
 ## Onde ficam os arquivos gerados
 

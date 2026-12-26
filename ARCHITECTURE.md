@@ -8,8 +8,10 @@ Este documento descreve a arquitetura técnica atual do **Currículo Match**, se
 
 ```mermaid
 flowchart LR
-    UI["Interface Web (templates/index.html)"] -->|"POST /api/analyze"| WEB["FastAPI (src/web.py)"]
+    UI["Frontend SPA (React + Vite + Tailwind)"] -->|"REST API (/api/*)"| WEB["FastAPI (src/web.py)"]
     WEB -->|"cria pasta queued"| STORE["Storage em Disco (outputs/)"]
+    STORE -->|"event_hub.publish()"| SSE["SSE (/api/events)"]
+    SSE -.->|"tempo real"| UI
     WEB -->|"enqueue_analysis / enqueue_tailor"| QUEUE["JobQueue (ThreadPoolExecutor)"]
     QUEUE -->|"lê 3 arquivos .md"| PROF["Perfil Base (src/profile.py)"]
     QUEUE -->|"monta prompt + schema"| AI["Multi-Provider IA (src/ai.py)"]
@@ -19,7 +21,6 @@ flowchart LR
     QUEUE -->|"Etapa 2: HTML -> PDF A4"| PDF["Chrome Headless + pypdf (src/pdf.py)"]
     PDF --> STORE
     PDF -->|"cópia opcional"| DEST["Pasta Padrão de PDFs"]
-    UI -.->|"polling /api/status"| WEB
 ```
 
 ---
@@ -82,28 +83,31 @@ Armazena `ai_provider`, `score_effort`, `tailor_effort`, `profile_dir`, `pdf_out
 
 | Método e Rota | Função |
 |---|---|
-| `GET /` | Tela inicial (formulário de nova vaga + histórico na sidebar). |
-| `GET /runs/{run_id}` | Visualização detalhada com abas (`score`, `gaps`, `curriculo`, `cover`, `vaga`). |
-| `POST /api/analyze` / `POST /analyze` | Enfileira análise de nova vaga (com deduplicação via `submission_id`). |
-| `GET /api/status` | Retorna estado e progresso de todas as vagas para atualização ao vivo. |
+| `GET /` e `GET /runs/{run_id}` | Serve o build SPA em `frontend/dist/index.html` (ou fallback `templates/index.html` com `?legacy=1`). |
+| `GET /assets/{path}` | Serve os bundles JS/CSS compilados pelo Vite (`frontend/dist/assets`). |
+| `GET /api/events` | Stream **Server-Sent Events (SSE)** com atualizações instantâneas de status/progresso (`?once=1` para testes). |
+| `GET /api/runs` / `GET /api/status` | Retorna snapshot JSON de todas as vagas. |
+| `GET /api/runs/{run_id}` | Retorna detalhe completo de uma análise (`analise`, `curriculo`, `ats_coverage`, `vaga_texto`, caminhos PDF). |
+| `POST /api/analyze` | Enfileira análise de nova vaga (com deduplicação via `submission_id`). |
+| `POST /api/runs/{run_id}/generate` | Enfileira geração/regeração do currículo + cover letter + PDFs. |
+| `POST /api/runs/{run_id}/retry` | Reenfileira análise após falha. |
+| `POST /api/runs/{run_id}/update-job` | Atualiza `vaga.txt` e reanalisa ou regera currículo. |
+| `DELETE /api/runs/{run_id}` | Exclui pasta da vaga em `outputs/` (bloqueado se `is_busy`). |
 | `GET /api/usage` | Consulta cota de modelos do `agy` (cache 60s, `?refresh=1` força atualização). |
 | `GET / POST /api/preferences` | Lê/salva configurações de provider, modelos, esforço, chaves (mascaradas no GET) e pastas. |
 | `POST /api/pick-folder` | Abre seletor nativo de pastas do SO (`zenity`/`kdialog`/`yad`/`osascript`). |
-| `POST /runs/{run_id}/generate` | Enfileira geração/regeração do currículo + cover letter + PDFs. |
-| `POST /runs/{run_id}/retry` | Reenfileira análise após falha. |
-| `POST /runs/{run_id}/update-job` | Atualiza `vaga.txt` e reanalisa ou regera currículo. |
 | `GET /runs/{run_id}/preview` | Preview HTML do currículo gerado. |
 | `GET /runs/{run_id}/pdf` | Download do PDF do currículo. |
 | `GET /runs/{run_id}/cover-letter` | Download da cover letter em `.txt`. |
 | `GET / POST /runs/{run_id}/cover-letter/pdf` | Download ou regeração do PDF da cover letter após edição manual. |
-| `POST /runs/{run_id}/delete` | Exclui pasta da vaga em `outputs/` (bloqueado se `is_busy`). |
 
 ---
 
 ## 6. Roadmap de melhorias graduais
 
 - [x] **1. Multi-provider de IA:** suporte a CLIs locais (`agy`, `codex`, `claude`) e APIs diretas (Gemini, OpenAI/compatível, Anthropic) com auto-save nas configurações.
-- [ ] **2. Modularização do Frontend + SSE:** extrair CSS e JS de `templates/index.html` para `static/` + partials Jinja2 e trocar polling de `/api/status` por Server-Sent Events (SSE).
+- [x] **2. Novo Frontend (React + Vite + TypeScript + Tailwind CSS) + SSE:** paridade 100% da interface em SPA modular servido pelo FastAPI + atualizações em tempo real via Server-Sent Events (`/api/events`).
+- [ ] **2b. Editor interativo de currículo lado a lado:** edição direta dos campos do `CurriculoAdaptado` (headline, resumo, skills, bullets) com preview HTML/PDF ao vivo.
 - [ ] **3. Indexação em SQLite + Funil de Candidaturas:** indexar metadados de `outputs/` em SQLite para listagem/busca rápida e acompanhamento de status (*Salva → Aplicada → Entrevista → Oferta*).
 - [ ] **4. Geração de PDF portável:** avaliar `WeasyPrint` ou `Playwright` como alternativa/fallback ao Chrome headless no `PATH`.
 - [ ] **5. Produtividade & cross-platform:** importação de vaga por URL, editor do perfil base na UI e suporte a Windows no seletor nativo de pastas.

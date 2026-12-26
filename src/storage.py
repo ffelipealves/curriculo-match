@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from src.config import Settings
+from src.events import event_hub
 from src.schemas import AnaliseVaga, CurriculoAdaptado
 
 RunStatus = Literal["queued", "analyzing", "generating", "ready", "error"]
@@ -168,6 +169,7 @@ def create_pending_run(
             "pdf_pages": None,
         },
     )
+    event_hub.publish()
     return run_id
 
 
@@ -206,6 +208,7 @@ def create_run(vaga_texto: str, analise: AnaliseVaga, settings: Settings) -> str
             "pdf_pages": None,
         },
     )
+    event_hub.publish()
     return run_id
 
 
@@ -239,6 +242,7 @@ def set_run_status(
     elif status in ("queued", "analyzing", "generating", "ready"):
         meta["error_message"] = None
     _write_meta(folder, meta)
+    event_hub.publish()
 
 
 def update_job_text(run_id: str, vaga_texto: str, settings: Settings) -> None:
@@ -250,6 +254,7 @@ def update_job_text(run_id: str, vaga_texto: str, settings: Settings) -> None:
         meta["label"] = _extract_label(vaga_texto)
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    event_hub.publish()
 
 
 def update_analysis(run_id: str, analise: AnaliseVaga, settings: Settings) -> None:
@@ -265,6 +270,7 @@ def update_analysis(run_id: str, analise: AnaliseVaga, settings: Settings) -> No
     meta["error_message"] = None
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    event_hub.publish()
 
 
 def save_resume_data(
@@ -302,6 +308,7 @@ def save_resume_data(
     meta["error_message"] = None
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    event_hub.publish()
 
 
 def set_exported_cover_pdf(
@@ -319,6 +326,7 @@ def set_exported_cover_pdf(
     meta["exported_cover_pdf_path"] = str(exported_path)
     meta["updated_at"] = str(int(time.time()))
     _write_meta(folder, meta)
+    event_hub.publish()
 
 
 def update_cover_letter(
@@ -345,6 +353,7 @@ def update_cover_letter(
         else ""
     )
     _atomic_write(run.folder / "cover-letter.txt", header + updated.cover_letter + "\n")
+    event_hub.publish()
     return updated
 
 
@@ -451,3 +460,4 @@ def delete_run(run_id: str, settings: Settings) -> None:
     folder = _resolve_run_dir(run_id, settings)
     if folder.exists():
         shutil.rmtree(folder)
+        event_hub.publish()
