@@ -1,0 +1,3424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f4f6f9" />
+  <title>Currículo Match</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #dbe3ee;
+      --border-strong: #c5d1e0;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --muted: #526175;
+      --primary: #1e3a5f;
+      --primary-hover: #152b47;
+      --primary-soft: #edf3fa;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --ring: rgba(2, 132, 199, 0.35);
+
+      --green-bg: #ecfdf5;
+      --green-border: #a7f3d0;
+      --green-text: #15803d;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #b45309;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --red-text: #b91c1c;
+      --blue-bg: #eff6ff;
+      --blue-border: #bfdbfe;
+      --blue-text: #1d4ed8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: rgba(30, 58, 95, 0.12);
+    }
+
+    @media (pointer: fine) {
+      html { overscroll-behavior: none; }
+    }
+
+    body {
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Skip Link */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 12px;
+      z-index: 100;
+      background: var(--primary);
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+
+    /* Consistent accessible focus ring */
+    :is(a, button, input, textarea, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 312px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #edf1f7;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--primary);
+      border-radius: 8px;
+      padding: 2px 4px;
+      margin: -2px -4px;
+      transition: opacity 0.15s;
+    }
+    .brand-link:hover { opacity: 0.88; }
+
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--primary);
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .sidebar-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 2px;
+    }
+
+    .sidebar-filters {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sidebar-search {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      background: var(--surface-subtle);
+      color: var(--text);
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .sidebar-search:focus {
+      background: var(--surface);
+      border-color: var(--primary);
+      outline: none;
+    }
+
+    .filter-pill {
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .filter-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .filter-pill[aria-pressed="true"] {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+      color: var(--green-text);
+    }
+
+    .btn-ghost-xs {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--primary);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .btn-ghost-xs:hover {
+      background: var(--primary-soft);
+      border-color: #b8cde6;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      padding-right: 2px;
+      flex: 1;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes readyPulse {
+      0% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.3); }
+      100% { box-shadow: 0 0 0 8px rgba(21, 128, 61, 0); }
+    }
+
+    .history-item {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
+      touch-action: manipulation;
+    }
+
+    .history-item.newly-added { animation: slideIn 0.25s ease-out; }
+    .history-item.just-ready {
+      border-color: var(--green-border);
+      background: var(--green-bg);
+      animation: readyPulse 0.9s ease-out;
+    }
+
+    .history-item:hover:not(.is-locked) {
+      background: var(--surface-subtle);
+      border-color: var(--border);
+    }
+
+    .history-item.active {
+      background: var(--primary-soft);
+      border-color: #b8cde6;
+    }
+
+    .history-item.is-locked {
+      pointer-events: none;
+      cursor: default;
+      background: #f0f9ff;
+      border-color: #bae6fd;
+    }
+
+    .history-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .history-role {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .history-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .history-company {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .sb-mini-progress {
+      margin-top: 7px;
+      height: 3.5px;
+      border-radius: 999px;
+      background: #dbeafe;
+      overflow: hidden;
+    }
+
+    .sb-mini-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .history-empty-box {
+      padding: 20px 12px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.16s, border-color 0.16s, color 0.16s, opacity 0.16s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-primary.btn-success { background: var(--green-text); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: #9fb1c7;
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--red-text);
+      border-color: var(--red-border);
+      padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--red-bg); }
+
+    .btn-danger-solid {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    .btn-danger-solid:hover:not(:disabled) { background: #b91c1c; }
+
+    .btn-sm { padding: 7px 12px; font-size: 0.82rem; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Spinner */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      display: inline-block;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .spinner-lg { width: 17px; height: 17px; border-width: 2.5px; }
+
+    /* Main Area */
+    .main {
+      padding: 26px 36px 40px;
+      max-width: 1080px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .main-home {
+      max-width: 100%;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 32px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 26px;
+      margin-bottom: 18px;
+    }
+
+    .card h2 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      margin-bottom: 6px;
+      text-wrap: balance;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      max-width: 72ch;
+    }
+
+    /* Home Full-Screen Workbench */
+    .home-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 0;
+      padding: 28px 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .home-header {
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #edf1f7;
+    }
+
+    .home-header h2 {
+      font-size: 1.32rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .home-header .subtitle { margin-bottom: 0; }
+
+    .home-card.is-sending::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(248, 250, 252, 0.5);
+      pointer-events: none;
+    }
+
+    .home-form {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-group-grow {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .field-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-label .hint-text {
+      font-weight: 500;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .text-input {
+      width: 100%;
+      max-width: 440px;
+      padding: 10px 13px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .text-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+      outline: none;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      padding: 14px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      line-height: 1.6;
+      resize: vertical;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .home-textarea {
+      flex: 1;
+      resize: none;
+      min-height: 240px;
+    }
+
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+      outline: none;
+    }
+
+    textarea[readonly] {
+      background: #f1f5f9;
+      color: var(--text-secondary);
+      cursor: not-allowed;
+    }
+
+    .home-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid #edf1f7;
+    }
+
+    .home-footer-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .char-counter {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.15s;
+    }
+
+    .char-counter.is-valid { color: var(--green-text); }
+    .char-counter.is-short { color: var(--amber-text); }
+
+    .kbd-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--text-secondary);
+    }
+
+    /* Alerts & Toast */
+    .alert-error {
+      background: var(--red-bg);
+      color: var(--red-text);
+      border: 1px solid var(--red-border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
+
+    .alert-notice {
+      background: var(--blue-bg);
+      color: var(--blue-text);
+      border: 1px solid var(--blue-border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 24px;
+      z-index: 80;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.toast-error { background: var(--red-text); }
+
+    /* Live Progress Panel */
+    .progress-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 11px;
+      padding: 15px 18px;
+      margin-top: 16px;
+    }
+
+    .progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #0c4a6e;
+      margin-bottom: 8px;
+    }
+
+    .progress-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-track {
+      height: 7px;
+      background: #e0f2fe;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .progress-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: #0369a1;
+      flex-wrap: wrap;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge-forte { background: var(--green-bg); color: var(--green-text); border: 1px solid var(--green-border); }
+    .badge-medio { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border); }
+    .badge-fraco { background: var(--red-bg); color: var(--red-text); border: 1px solid var(--red-border); }
+    .badge-busy { background: var(--blue-bg); color: var(--blue-text); border: 1px solid var(--blue-border); }
+    .badge-queued { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border); }
+    .badge-error { background: var(--red-bg); color: var(--red-text); border: 1px solid var(--red-border); }
+    .badge-neutral { background: #eef2f6; color: #334155; }
+    .badge-pdf { background: var(--accent-soft); color: #0369a1; }
+
+    /* Signature Detail Header + SVG Score Gauge */
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .result-title-group { min-width: 0; flex: 1; }
+
+    .result-title {
+      font-size: 1.38rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.25;
+      margin-bottom: 3px;
+      text-wrap: balance;
+    }
+
+    .result-company {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .score-gauge {
+      position: relative;
+      width: 86px;
+      height: 86px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .score-gauge svg {
+      width: 86px;
+      height: 86px;
+      transform: rotate(-90deg);
+    }
+
+    .score-gauge-track {
+      fill: none;
+      stroke: #e2e8f0;
+      stroke-width: 7;
+    }
+
+    .score-gauge-fill {
+      fill: none;
+      stroke-width: 7;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.6s ease;
+    }
+
+    .score-gauge.gauge-forte .score-gauge-fill { stroke: #16a34a; }
+    .score-gauge.gauge-medio .score-gauge-fill { stroke: #d97706; }
+    .score-gauge.gauge-fraco .score-gauge-fill { stroke: #dc2626; }
+
+    .score-gauge-text {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+    }
+
+    .score-gauge-num {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-gauge-denom {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .verdict-text {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #edf1f7;
+      font-size: 0.94rem;
+      color: #1e293b;
+      max-width: 78ch;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+
+    /* Editorial Underline Tabs */
+    .tabs-bar {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 14px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(30, 58, 95, 0.04);
+      border-radius: 8px 8px 0 0;
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      font-weight: 700;
+    }
+
+    .tab-btn .tab-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #e8eef5;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tab-btn.active .tab-pill {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Criteria Grid */
+    .criteria-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .criterion {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 15px 16px;
+      background: var(--surface-subtle);
+    }
+
+    .criterion-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .criterion-score {
+      font-variant-numeric: tabular-nums;
+      color: var(--primary);
+    }
+
+    .bar-track {
+      height: 6px;
+      background: #dfe7f1;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 9px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+    }
+
+    .criterion p { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.5; }
+
+    /* Strengths & Gaps */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.88rem;
+      margin-top: 8px;
+    }
+
+    .bullet-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: #1e293b;
+    }
+
+    .bullet-icon {
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+
+    .chips-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #edf1f7;
+    }
+
+    .chips-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .chips-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-subtle);
+      color: #334155;
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .chip-matched {
+      background: var(--green-bg);
+      color: var(--green-text);
+      border-color: var(--green-border);
+    }
+
+    .chip-missing {
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      border-style: dashed;
+      border-color: var(--border-strong);
+    }
+
+    /* A4 Studio Preview Stage */
+    .preview-stage {
+      margin-top: 14px;
+      background: #e9eff6;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 18px;
+    }
+
+    .preview-frame {
+      width: 100%;
+      height: 780px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+      display: block;
+    }
+
+    .empty-tab {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+    .empty-tab p { margin-bottom: 14px; }
+
+    /* Cover Letter Subject Box */
+    .subject-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Sidebar Footer + Gear */
+    .footer-hint {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      padding-top: 12px;
+      border-top: 1px solid #edf1f7;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .settings-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .settings-trigger:hover {
+      background: var(--primary-soft);
+      border-color: #b8cde6;
+      color: var(--primary);
+    }
+
+    .settings-trigger-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .settings-summary {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Quota Widget (Sidebar + Modal) */
+    .quota-card {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-subtle);
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .quota-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .icon-btn-xs {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .icon-btn-xs:hover:not(:disabled) {
+      background: #e2e8f0;
+      color: var(--primary);
+    }
+
+    .icon-btn-xs:disabled { opacity: 0.5; cursor: wait; }
+
+    .quota-mini-row {
+      display: grid;
+      grid-template-columns: 58px 1fr 34px;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.74rem;
+      color: var(--text);
+    }
+
+    .quota-bar-track {
+      height: 5px;
+      background: #dfe7f1;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .quota-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .quota-fill-high { background: #16a34a; }
+    .quota-fill-mid { background: #d97706; }
+    .quota-fill-low { background: #dc2626; }
+
+    .quota-modal-section {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #edf1f7;
+    }
+
+    .quota-group {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      background: var(--surface-subtle);
+      margin-bottom: 8px;
+    }
+
+    .quota-group:last-child { margin-bottom: 0; }
+
+    .quota-group-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+
+    .quota-detail-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-bottom: 7px;
+    }
+
+    .quota-detail-row:last-child { margin-bottom: 0; }
+
+    .quota-detail-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--text);
+    }
+
+    .quota-reset {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    /* Native Accessible <dialog> Modals */
+    dialog.app-dialog {
+      margin: auto;
+      width: calc(100% - 32px);
+      max-width: 480px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 24px 50px rgba(15, 23, 42, 0.24);
+      overscroll-behavior: contain;
+    }
+
+    dialog.app-dialog.app-dialog-wide {
+      max-width: 560px;
+    }
+
+    .folder-section {
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #edf1f7;
+    }
+
+    .folder-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .folder-field:last-of-type { margin-bottom: 0; }
+
+    .folder-field label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .folder-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .folder-input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .folder-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+      outline: none;
+    }
+
+    .folder-help {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .folder-error {
+      display: none;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red-text);
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+
+    .folder-error.visible { display: block; }
+
+    .exported-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      font-size: 0.8rem;
+      word-break: break-all;
+    }
+
+    .sidebar-paths {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .sidebar-path-row code {
+      display: block;
+      margin-top: 1px;
+      color: var(--text);
+      font-size: 0.7rem;
+    }
+
+    .sidebar-path-unset {
+      color: var(--amber-text);
+      font-weight: 600;
+    }
+
+    dialog.app-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .modal-header h2 {
+      font-size: 1.08rem;
+      color: var(--primary);
+      margin-bottom: 0;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 8px;
+      transition: background-color 0.15s, color 0.15s;
+    }
+    .modal-close:hover { background: #f1f5f9; color: var(--text); }
+
+    .effort-block { margin-bottom: 16px; }
+
+    .effort-block-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .effort-block-head label {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .effort-model-hint {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .effort-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .effort-opt { position: relative; }
+
+    .effort-opt input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    .effort-opt span {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 10px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      background: var(--surface-subtle);
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: border-color 0.15s, background-color 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+
+    .effort-opt span small {
+      font-size: 0.71rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .effort-opt input:checked + span {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
+    }
+
+    .effort-opt input:focus-visible + span {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #edf1f7;
+    }
+
+    /* Reduced Motion Support */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .spinner { animation: none !important; border-right-color: currentColor; opacity: 0.7; }
+    }
+
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .main, .main-home { padding: 20px; height: auto; }
+      .criteria-grid, .two-col { grid-template-columns: 1fr; }
+      .text-input { max-width: 100%; }
+    }
+  </style>
+</head>
+<body
+  data-has-busy="{{ '1' if has_busy else '0' }}"
+  data-selected-id="{{ selected.run_id if selected else '' }}"
+  data-selected-busy="{{ '1' if selected_busy else '0' }}"
+  data-selected-status="{{ selected.status if selected else '' }}"
+  data-min-chars="{{ min_job_chars }}"
+  data-server-now="{{ server_now }}"
+  data-profile-dir="{{ profile_dir }}"
+  data-profile-valid="{{ '1' if profile_valid else '0' }}"
+  data-pdf-output-dir="{{ pdf_output_dir }}"
+  data-folders-ready="{{ '1' if folders_ready else '0' }}"
+>
+  <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Native Accessible Settings Modal -->
+  <dialog class="app-dialog app-dialog-wide" id="settings-modal" aria-labelledby="settings-modal-title">
+    <div class="modal-header">
+      <h2 id="settings-modal-title">Configurações</h2>
+      <button type="button" class="modal-close" id="close-settings-btn" aria-label="Fechar configurações">&times;</button>
+    </div>
+    <p class="subtitle" style="margin-bottom: 16px;">
+      Configure as pastas padrão do seu currículo e dos PDFs gerados, além do esforço da IA (<span translate="no">agy</span>).
+    </p>
+
+    <form id="settings-form">
+      <div class="folder-section">
+        <div class="folder-field">
+          <label for="settings-profile-dir">
+            <span>Pasta do currículo base (origem)</span>
+            <span id="settings-profile-badge" class="badge {{ 'badge-forte' if profile_valid else 'badge-error' }}">
+              {{ 'Válida' if profile_valid else 'Arquivos ausentes' }}
+            </span>
+          </label>
+          <div class="folder-input-row">
+            <input
+              type="text"
+              id="settings-profile-dir"
+              name="profile_dir"
+              class="folder-input"
+              value="{{ profile_dir }}"
+              placeholder="/home/usuario/Documentos/curriculo"
+              autocomplete="off"
+              required
+            />
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-pick-folder="settings-profile-dir"
+              data-pick-title="Escolher pasta do currículo base"
+            >
+              Escolher pasta…
+            </button>
+          </div>
+          <span class="folder-help">
+            Pasta contendo <code>curriculo/pt-br.md</code>, <code>curriculo/en.md</code> e <code>experiencias/detalhes-e-metricas.md</code>.
+          </span>
+        </div>
+
+        <div class="folder-field">
+          <label for="settings-pdf-dir">
+            <span>Pasta padrão para gerar PDFs (destino)</span>
+            <span id="settings-pdf-badge" class="badge {{ 'badge-forte' if pdf_output_dir else 'badge-medio' }}">
+              {{ 'Configurada' if pdf_output_dir else 'Não configurada' }}
+            </span>
+          </label>
+          <div class="folder-input-row">
+            <input
+              type="text"
+              id="settings-pdf-dir"
+              name="pdf_output_dir"
+              class="folder-input"
+              value="{{ pdf_output_dir }}"
+              placeholder="/home/usuario/Documentos/curriculos-pdf"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-pick-folder="settings-pdf-dir"
+              data-pick-title="Escolher pasta padrão para salvar os PDFs"
+            >
+              Escolher pasta…
+            </button>
+          </div>
+          <span class="folder-help">
+            Os PDFs de currículo e cover letter gerados são salvos automaticamente nesta pasta.
+          </span>
+        </div>
+
+        <div id="settings-folder-error" class="folder-error" role="alert"></div>
+      </div>
+
+      <div class="effort-block">
+        <div class="effort-block-head">
+          <label>1. Análise de Score da Vaga</label>
+          <span class="effort-model-hint" id="score-model-hint" translate="no">{{ score_model_name }}</span>
+        </div>
+        <div class="effort-options">
+          <label class="effort-opt">
+            <input type="radio" name="score_effort" value="low" {% if effort_prefs.score_effort == 'low' %}checked{% endif %} />
+            <span>Low <small>Mais rápido</small></span>
+          </label>
+          <label class="effort-opt">
+            <input type="radio" name="score_effort" value="medium" {% if effort_prefs.score_effort == 'medium' %}checked{% endif %} />
+            <span>Medium <small>Equilibrado</small></span>
+          </label>
+          <label class="effort-opt">
+            <input type="radio" name="score_effort" value="high" {% if effort_prefs.score_effort == 'high' %}checked{% endif %} />
+            <span>High <small>Mais profundo</small></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="effort-block">
+        <div class="effort-block-head">
+          <label>2. Currículo + Cover Letter</label>
+          <span class="effort-model-hint" id="tailor-model-hint" translate="no">{{ tailor_model_name }}</span>
+        </div>
+        <div class="effort-options">
+          <label class="effort-opt">
+            <input type="radio" name="tailor_effort" value="low" {% if effort_prefs.tailor_effort == 'low' %}checked{% endif %} />
+            <span>Low <small>Mais rápido</small></span>
+          </label>
+          <label class="effort-opt">
+            <input type="radio" name="tailor_effort" value="medium" {% if effort_prefs.tailor_effort == 'medium' %}checked{% endif %} />
+            <span>Medium <small>Equilibrado</small></span>
+          </label>
+          <label class="effort-opt">
+            <input type="radio" name="tailor_effort" value="high" {% if effort_prefs.tailor_effort == 'high' %}checked{% endif %} />
+            <span>High <small>Mais capricho</small></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="quota-modal-section">
+        <div class="effort-block-head" style="margin-bottom: 10px;">
+          <label>Cota disponível na conta</label>
+          <button type="button" class="btn-ghost-xs" id="modal-refresh-usage-btn">
+            Atualizar cota
+          </button>
+        </div>
+        <div id="modal-usage-container" aria-live="polite" style="font-size: 0.8rem; color: var(--text-secondary);">
+          Carregando uso disponível…
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="cancel-settings-btn">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="save-settings-btn">Salvar configurações</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Accessible Folder Setup Modal (triggered automatically on generation when folders are missing) -->
+  <dialog class="app-dialog app-dialog-wide" id="folder-setup-modal" aria-labelledby="folder-setup-title">
+    <div class="modal-header">
+      <h2 id="folder-setup-title">Escolher pasta padrão para gerar PDFs</h2>
+      <button type="button" class="modal-close" id="close-folder-setup-btn" aria-label="Fechar modal de pastas">&times;</button>
+    </div>
+    <p class="subtitle" style="margin-bottom: 16px;">
+      Para gerar os PDFs com seu currículo atualizado, confirme a pasta do currículo base e defina a pasta padrão onde os PDFs serão salvos. Você poderá alterar isso depois na engrenagem de configurações.
+    </p>
+
+    <form id="folder-setup-form">
+      <div class="folder-field">
+        <label for="setup-profile-dir">
+          <span>1. Pasta do currículo base (origem)</span>
+        </label>
+        <div class="folder-input-row">
+          <input
+            type="text"
+            id="setup-profile-dir"
+            name="profile_dir"
+            class="folder-input"
+            value="{{ profile_dir }}"
+            placeholder="/home/usuario/Documentos/curriculo"
+            autocomplete="off"
+            required
+          />
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-pick-folder="setup-profile-dir"
+            data-pick-title="Escolher pasta do currículo base"
+          >
+            Escolher pasta…
+          </button>
+        </div>
+        <span class="folder-help">
+          Precisa conter <code>curriculo/pt-br.md</code>, <code>curriculo/en.md</code> e <code>experiencias/detalhes-e-metricas.md</code>.
+        </span>
+      </div>
+
+      <div class="folder-field">
+        <label for="setup-pdf-dir">
+          <span>2. Pasta padrão para salvar os PDFs (destino)</span>
+        </label>
+        <div class="folder-input-row">
+          <input
+            type="text"
+            id="setup-pdf-dir"
+            name="pdf_output_dir"
+            class="folder-input"
+            value="{{ pdf_output_dir }}"
+            placeholder="/home/usuario/Documentos/curriculos-pdf"
+            autocomplete="off"
+            required
+          />
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-pick-folder="setup-pdf-dir"
+            data-pick-title="Escolher pasta padrão para salvar os PDFs"
+          >
+            Escolher pasta…
+          </button>
+        </div>
+        <span class="folder-help">
+          Pasta padrão no seu computador onde os PDFs gerados serão exportados automaticamente.
+        </span>
+      </div>
+
+      <div id="setup-folder-error" class="folder-error" role="alert"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="cancel-folder-setup-btn">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="save-folder-setup-btn">Salvar e continuar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Accessible Delete Confirmation Dialog -->
+  <dialog class="app-dialog" id="delete-modal" aria-labelledby="delete-modal-title">
+    <div class="modal-header">
+      <h2 id="delete-modal-title">Excluir análise?</h2>
+      <button type="button" class="modal-close" id="close-delete-btn" aria-label="Fechar confirmação">&times;</button>
+    </div>
+    <p class="subtitle" style="margin-bottom: 0;">
+      Isso remove permanentemente o score, o currículo e a cover letter salvos para esta vaga.
+    </p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="cancel-delete-btn">Cancelar</button>
+      <button type="button" class="btn btn-danger-solid btn-sm" id="confirm-delete-btn">Excluir vaga</button>
+    </div>
+  </dialog>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Histórico de vagas">
+      <div class="brand">
+        <a href="/" class="brand-link" title="Voltar para Nova Análise" translate="no">
+          <img src="/static/logo.png" alt="" width="32" height="32" class="brand-logo" />
+          <span class="brand-text">
+            <h1>Currículo Match</h1>
+            <span class="brand-sub">Score &amp; Currículo ATS</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-label">
+        <span>Vagas analisadas (<span id="history-count" class="tabular">{{ runs | length }}</span>)</span>
+        <span id="sidebar-active-pill" class="badge badge-busy" style="display: {{ 'inline-flex' if has_busy else 'none' }};">
+          <span class="spinner" aria-hidden="true"></span> Em andamento
+        </span>
+      </div>
+
+      <div class="sidebar-filters">
+        <input
+          type="search"
+          id="sidebar-search"
+          class="sidebar-search"
+          placeholder="Filtrar empresa ou cargo…"
+          aria-label="Filtrar vagas por empresa ou cargo"
+          autocomplete="off"
+        />
+        <button
+          type="button"
+          id="filter-strong-btn"
+          class="filter-pill tabular"
+          aria-pressed="false"
+          title="Mostrar apenas vagas com score 75 ou maior"
+        >
+          ≥ 75
+        </button>
+      </div>
+
+      <div class="history-list" id="history-list">
+        {% if runs %}
+          {% for item in runs %}
+          <a
+            href="{{ '#' if item.is_initial_loading else '/runs/' ~ item.run_id }}"
+            class="history-item {% if selected and selected.run_id == item.run_id %}active{% endif %} {% if item.is_initial_loading %}is-locked{% endif %}"
+            data-sidebar-run="{{ item.run_id }}"
+            data-locked="{{ '1' if item.is_initial_loading else '0' }}"
+            data-score="{{ item.nota_geral if item.nota_geral is not none else '' }}"
+            data-search="{{ (item.cargo ~ ' ' ~ item.empresa) | lower }}"
+            {% if item.is_initial_loading %}aria-disabled="true" tabindex="-1" title="Aguardando conclusão da análise…"{% endif %}
+          >
+            <div class="history-top">
+              <span class="history-role" data-sb-cargo title="{{ item.cargo }}">{{ item.cargo }}</span>
+              <span data-sb-badge>
+                {% if item.status == 'queued' %}
+                  <span class="badge badge-queued"><span class="spinner" aria-hidden="true"></span> Fila</span>
+                {% elif item.status == 'analyzing' %}
+                  <span class="badge badge-busy"><span class="spinner" aria-hidden="true"></span> {{ item.progress_percent }}%</span>
+                {% elif item.status == 'generating' %}
+                  <span class="badge badge-busy"><span class="spinner" aria-hidden="true"></span> PDF {{ item.progress_percent }}%</span>
+                {% elif item.status == 'error' %}
+                  <span class="badge badge-error">Erro</span>
+                {% elif item.nota_geral is not none %}
+                  <span class="badge badge-{{ item.veredito }}">{{ item.nota_geral }}</span>
+                {% endif %}
+              </span>
+            </div>
+            <div class="history-sub">
+              <span class="history-company" data-sb-empresa>{{ item.empresa }}</span>
+              <span data-sb-meta>
+                {% if item.has_resume %}<span class="badge badge-pdf">PDF</span>{% endif %}
+                {{ item.idioma_vaga | upper }}
+              </span>
+            </div>
+            {% if item.is_initial_loading %}
+            <div class="sb-mini-progress" data-sb-bar>
+              <div class="sb-mini-fill" data-sb-fill style="width: {{ item.progress_percent }}%;"></div>
+            </div>
+            {% endif %}
+          </a>
+          {% endfor %}
+        {% else %}
+          <div id="history-empty" class="history-empty-box">
+            Cole sua primeira vaga ao lado para começar a acompanhar o histórico aqui.
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="footer-hint">
+        <div class="quota-card" id="sidebar-quota-card">
+          <div class="quota-head">
+            <span id="sidebar-quota-title">Uso disponível (Gemini)</span>
+            <button type="button" class="icon-btn-xs" id="sidebar-refresh-usage-btn" aria-label="Atualizar cota disponível" title="Atualizar cota">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+            </button>
+          </div>
+          <div id="sidebar-quota-body" style="font-size: 0.74rem; color: var(--text-secondary);">
+            Consultando cota…
+          </div>
+        </div>
+
+        <button type="button" class="settings-trigger" id="open-settings-btn" aria-haspopup="dialog" aria-controls="settings-modal">
+          <span class="settings-trigger-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Configurações</span>
+          </span>
+          <span class="settings-summary" id="settings-summary-pill">
+            {{ effort_prefs.score_effort | capitalize }} / {{ effort_prefs.tailor_effort | capitalize }}
+          </span>
+        </button>
+        <div class="sidebar-paths" translate="no">
+          <div class="sidebar-path-row">
+            Perfil base:
+            <code id="sidebar-profile-dir">{{ profile_dir }}</code>
+          </div>
+          <div class="sidebar-path-row">
+            Pasta de PDFs:
+            <code id="sidebar-pdf-dir" class="{{ '' if pdf_output_dir else 'sidebar-path-unset' }}">{{ pdf_output_dir if pdf_output_dir else 'Não configurada' }}</code>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="main-content" class="main {% if not selected %}main-home{% endif %}">
+      {% if notice %}
+      <div class="alert-notice" role="status">{{ notice }}</div>
+      {% endif %}
+
+      {% if error %}
+      <div class="alert-error" role="alert">
+        <strong>Erro:</strong> {{ error }}
+      </div>
+      {% endif %}
+
+      {% if not selected %}
+      <section class="card home-card" id="home-card">
+        <div class="home-header">
+          <h2>Nova Análise de Vaga</h2>
+          <p class="subtitle">
+            Cole uma vaga em Português ou Inglês. Ela entra na fila da barra lateral enquanto você continua enviando as próximas.
+          </p>
+        </div>
+
+        <form method="post" action="/analyze" id="home-analyze-form" class="home-form" novalidate>
+          <input type="hidden" name="submission_id" id="home-submission-id" value="{{ submission_id }}" />
+
+          <div class="field-group">
+            <label for="empresa-input" class="field-label">
+              <span>Nome da empresa</span>
+              <span class="hint-text">Opcional — se vazio, o <span translate="no">agy</span> identifica na descrição</span>
+            </label>
+            <input
+              type="text"
+              id="empresa-input"
+              name="empresa"
+              class="text-input"
+              maxlength="80"
+              value="{{ empresa_draft }}"
+              placeholder="Ex: Nubank, Mercado Livre, QuintoAndar…"
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="field-group-grow">
+            <div class="field-label">
+              <label for="vaga-textarea">Descrição da vaga</label>
+              <div style="display: inline-flex; align-items: center; gap: 10px;">
+                <span class="hint-text">Mínimo de {{ min_job_chars }} caracteres</span>
+                <button type="button" id="paste-clipboard-btn" class="btn-ghost-xs" title="Colar texto copiado da área de transferência">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  Colar
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="vaga-textarea"
+              name="vaga_texto"
+              class="home-textarea"
+              placeholder="Cole aqui o título, requisitos, stack e responsabilidades da vaga…"
+              autocomplete="off"
+              required
+            >{{ vaga_draft }}</textarea>
+          </div>
+
+          <div class="home-footer">
+            <div class="home-footer-left">
+              <span id="char-counter" class="char-counter tabular" aria-live="polite">
+                0 / {{ min_job_chars }} caracteres mínimos
+              </span>
+              <span class="kbd-hint">Atalho: <kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+            </div>
+            <button type="submit" id="analyze-submit-btn" class="btn btn-primary" disabled>
+              Analisar Vaga
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {% elif selected.analise is none %}
+      {# Vaga em análise inicial ou com erro antes do score #}
+      <section class="card">
+        <div class="result-header">
+          <div class="result-title-group">
+            <h2 class="result-title">{{ selected.label }}</h2>
+            {% if selected.empresa_informada %}
+            <div class="result-company">{{ selected.empresa_informada }}</div>
+            {% endif %}
+            <div class="meta-row">
+              {% if selected_busy %}
+                <span class="badge badge-busy" id="live-status-badge">
+                  <span class="spinner" aria-hidden="true"></span>
+                  {{ 'Na fila' if selected.status == 'queued' else 'Analisando vaga…' }}
+                </span>
+              {% else %}
+                <span class="badge badge-error">Erro na análise</span>
+              {% endif %}
+              {% if selected.created_at %}
+                <span class="badge badge-neutral">{{ selected.created_at }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {% if selected_busy %}
+        <div class="progress-box" id="live-progress-box" data-started-at="{{ selected.started_at or '' }}" aria-live="polite">
+          <div class="progress-head">
+            <span class="progress-title">
+              <span class="spinner spinner-lg" aria-hidden="true"></span>
+              <span id="live-progress-msg">{{ selected.progress_message or 'Processando com agy…' }}</span>
+            </span>
+            <span id="live-progress-pct" class="tabular">{{ selected.progress_percent }}%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="live-progress-fill" style="width: {{ selected.progress_percent }}%;"></div>
+          </div>
+          <div class="progress-foot">
+            <span>Clique em <strong translate="no">Currículo Match</strong> no topo para enviar outra vaga enquanto esta termina.</span>
+            <span>Tempo decorrido: <strong id="live-elapsed" class="tabular">00:00</strong></span>
+          </div>
+        </div>
+        {% elif selected.error_message %}
+        <div class="alert-error" style="margin-top: 16px; margin-bottom: 0;" role="alert">
+          <strong>Falha na análise:</strong> {{ selected.error_message }}
+        </div>
+        <div class="actions">
+          <form method="post" action="/runs/{{ selected.run_id }}/retry" data-loading-form>
+            <input type="hidden" name="submission_id" value="{{ submission_id }}" />
+            <button type="submit" class="btn btn-primary">Tentar novamente</button>
+          </form>
+          <form
+            method="post"
+            action="/runs/{{ selected.run_id }}/delete"
+            data-confirm-delete
+            style="margin-left: auto;"
+          >
+            <button type="submit" class="btn btn-danger">Excluir</button>
+          </form>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+          <h2 style="margin-bottom: 0;">Descrição da Vaga</h2>
+          {% if selected_busy %}
+            <span class="badge badge-queued">Edição bloqueada durante processamento</span>
+          {% endif %}
+        </div>
+        {% if selected_busy %}
+          <textarea readonly aria-label="Descrição da vaga">{{ selected.vaga_texto }}</textarea>
+        {% else %}
+          <form method="post" action="/runs/{{ selected.run_id }}/update-job" data-loading-form>
+            <input type="hidden" name="submission_id" value="{{ submission_id }}" />
+            <input type="hidden" name="acao" value="reanalyze" />
+            <textarea name="vaga_texto" aria-label="Descrição da vaga" data-min-length="{{ min_job_chars }}" required>{{ edit_vaga_texto }}</textarea>
+            <div style="margin-top: 12px;">
+              <button type="submit" class="btn btn-primary">Salvar e Analisar Novamente</button>
+            </div>
+          </form>
+        {% endif %}
+      </section>
+
+      {% else %}
+      {# Vaga com análise pronta #}
+      {% set a = selected.analise %}
+      {% set circumference = 226.19 %}
+      {% set dash_offset = circumference * (1 - (a.nota_geral / 100)) %}
+
+      {% if selected.status == 'error' and selected.error_message %}
+      <div class="alert-error" role="alert">
+        <strong>Falha no último processamento:</strong> {{ selected.error_message }}
+      </div>
+      {% endif %}
+
+      <section class="card">
+        <div class="result-header">
+          <div class="result-title-group">
+            <h2 class="result-title">{{ a.cargo }}</h2>
+            <div class="result-company">{{ a.empresa }}</div>
+            <div class="meta-row">
+              <span class="badge badge-{{ a.veredito }}">
+                {% if a.veredito == 'forte' %}Forte aderência
+                {% elif a.veredito == 'medio' %}Aderência média
+                {% else %}Baixa aderência{% endif %}
+              </span>
+              <span class="badge badge-neutral">Idioma: {{ a.idioma_vaga | upper }}</span>
+              {% if selected.created_at %}
+              <span class="badge badge-neutral">{{ selected.created_at }}</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="score-gauge gauge-{{ a.veredito }}" aria-label="Score {{ a.nota_geral }} de 100">
+            <svg viewBox="0 0 84 84" aria-hidden="true">
+              <circle class="score-gauge-track" cx="42" cy="42" r="36"></circle>
+              <circle
+                class="score-gauge-fill"
+                cx="42"
+                cy="42"
+                r="36"
+                stroke-dasharray="{{ circumference }}"
+                stroke-dashoffset="{{ '%.2f' | format(dash_offset) }}"
+              ></circle>
+            </svg>
+            <div class="score-gauge-text">
+              <span class="score-gauge-num">{{ a.nota_geral }}</span>
+              <span class="score-gauge-denom">/100</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="verdict-text">{{ a.resumo_veredito }}</p>
+
+        {% if selected_busy %}
+        <div class="progress-box" id="live-progress-box" data-started-at="{{ selected.started_at or '' }}" aria-live="polite">
+          <div class="progress-head">
+            <span class="progress-title">
+              <span class="spinner spinner-lg" aria-hidden="true"></span>
+              <span id="live-progress-msg">{{ selected.progress_message or 'Processando com agy…' }}</span>
+            </span>
+            <span id="live-progress-pct" class="tabular">{{ selected.progress_percent }}%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="live-progress-fill" style="width: {{ selected.progress_percent }}%;"></div>
+          </div>
+          <div class="progress-foot">
+            <span>Alteração e exclusão ficam bloqueadas até o <code translate="no">agy</code> concluir. Você pode trocar de aba ou abrir outra vaga normalmente.</span>
+            <span>Tempo decorrido: <strong id="live-elapsed" class="tabular">00:00</strong></span>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="actions">
+          <form method="post" action="/runs/{{ selected.run_id }}/generate" data-loading-form data-requires-folders="1" style="display: inline-flex; align-items: center; gap: 10px;">
+            <input type="hidden" name="submission_id" value="{{ submission_id }}" />
+            <button
+              type="submit"
+              class="btn btn-primary"
+              {% if selected_busy %}disabled title="Aguarde o processamento atual terminar"{% endif %}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              {% if selected.has_resume %}Regerar Currículo + Cover Letter{% else %}Gerar Currículo + Cover Letter{% endif %}
+            </button>
+          </form>
+
+          {% if selected.has_resume and selected.status != 'generating' %}
+          <a href="/runs/{{ selected.run_id }}/pdf" class="btn btn-secondary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Baixar PDF
+          </a>
+          <a href="/runs/{{ selected.run_id }}/preview" target="_blank" rel="noopener" class="btn btn-secondary">
+            Abrir HTML
+          </a>
+          {% if selected.pdf_pages %}
+            <span class="badge {{ 'badge-forte' if selected.pdf_pages == 1 else 'badge-medio' }}">
+              {{ selected.pdf_pages }} {{ 'página' if selected.pdf_pages == 1 else 'páginas' }}
+            </span>
+          {% endif %}
+          {% endif %}
+
+          <form
+            method="post"
+            action="/runs/{{ selected.run_id }}/delete"
+            data-confirm-delete
+            style="margin-left: auto;"
+          >
+            <button
+              type="submit"
+              class="btn btn-danger"
+              {% if selected_busy %}disabled title="Aguarde o processamento atual terminar"{% endif %}
+            >
+              Excluir
+            </button>
+          </form>
+        </div>
+      </section>
+
+      {% set current_tab = active_tab or 'score' %}
+
+      <nav class="tabs-bar" role="tablist" aria-label="Seções da análise">
+        <button
+          type="button"
+          class="tab-btn {% if current_tab == 'score' %}active{% endif %}"
+          data-tab-target="score"
+          role="tab"
+          aria-selected="{{ 'true' if current_tab == 'score' else 'false' }}"
+          aria-controls="panel-score"
+        >
+          Score &amp; Critérios
+          <span class="tab-pill">{{ a.criterios | length }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="tab-btn {% if current_tab == 'gaps' %}active{% endif %}"
+          data-tab-target="gaps"
+          role="tab"
+          aria-selected="{{ 'true' if current_tab == 'gaps' else 'false' }}"
+          aria-controls="panel-gaps"
+        >
+          Pontos Fortes &amp; Gaps
+          <span class="tab-pill">{{ a.pontos_fortes | length }}/{{ a.gaps | length }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="tab-btn {% if current_tab == 'curriculo' %}active{% endif %}"
+          data-tab-target="curriculo"
+          role="tab"
+          aria-selected="{{ 'true' if current_tab == 'curriculo' else 'false' }}"
+          aria-controls="panel-curriculo"
+        >
+          Currículo &amp; PDF
+          {% if selected.status == 'generating' %}
+            <span class="tab-pill">Gerando…</span>
+          {% elif selected.has_resume %}
+            <span class="tab-pill">Pronto</span>
+          {% endif %}
+        </button>
+
+        <button
+          type="button"
+          class="tab-btn {% if current_tab == 'cover' %}active{% endif %}"
+          data-tab-target="cover"
+          role="tab"
+          aria-selected="{{ 'true' if current_tab == 'cover' else 'false' }}"
+          aria-controls="panel-cover"
+        >
+          Cover Letter
+          {% if selected.status == 'generating' %}
+            <span class="tab-pill">Gerando…</span>
+          {% elif selected.curriculo and selected.curriculo.cover_letter %}
+            <span class="tab-pill">Pronta</span>
+          {% endif %}
+        </button>
+
+        <button
+          type="button"
+          class="tab-btn {% if current_tab == 'vaga' %}active{% endif %}"
+          data-tab-target="vaga"
+          role="tab"
+          aria-selected="{{ 'true' if current_tab == 'vaga' else 'false' }}"
+          aria-controls="panel-vaga"
+        >
+          Descrição da Vaga
+        </button>
+      </nav>
+
+      <section id="panel-score" role="tabpanel" class="card tab-panel {% if current_tab == 'score' %}active{% endif %}" data-tab-panel="score">
+        <h2>Detalhamento do Score</h2>
+        <div class="criteria-grid">
+          {% for c in a.criterios %}
+          <div class="criterion">
+            <div class="criterion-top">
+              <span>{{ c.nome }}</span>
+              <span class="criterion-score">{{ c.nota }}/100</span>
+            </div>
+            <div class="bar-track" aria-hidden="true">
+              <div class="bar-fill" style="width: {{ c.nota }}%;"></div>
+            </div>
+            <p>{{ c.justificativa }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section id="panel-gaps" role="tabpanel" class="card tab-panel {% if current_tab == 'gaps' %}active{% endif %}" data-tab-panel="gaps">
+        <div class="two-col">
+          <div>
+            <h2>Pontos Fortes</h2>
+            <ul class="bullet-list">
+              {% for item in a.pontos_fortes %}
+              <li>
+                <svg class="bullet-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>{{ item }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h2>Gaps e Pontos de Atenção</h2>
+            {% if a.gaps %}
+            <ul class="bullet-list">
+              {% for item in a.gaps %}
+              <li>
+                <svg class="bullet-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                <span>{{ item }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p style="font-size: 0.88rem; color: var(--text-secondary); margin-top: 8px;">Nenhum gap relevante identificado.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="chips-section">
+          <div class="chips-header">
+            <span class="chips-label">Palavras-chave ATS da vaga</span>
+            {% if ats_coverage %}
+            <span class="badge {{ 'badge-forte' if ats_coverage.percent >= 70 else 'badge-medio' }}">
+              {{ ats_coverage.matched }}/{{ ats_coverage.total }} no currículo ({{ ats_coverage.percent }}%)
+            </span>
+            {% endif %}
+          </div>
+          <div class="chips">
+            {% if ats_coverage %}
+              {% for kw in ats_coverage.keywords %}
+              <span class="chip {{ 'chip-matched' if kw.matched else 'chip-missing' }}" title="{{ 'Presente no currículo gerado' if kw.matched else 'Não incluída no currículo gerado' }}">
+                {% if kw.matched %}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                {% endif %}
+                {{ kw.term }}
+              </span>
+              {% endfor %}
+            {% else %}
+              {% for kw in a.palavras_chave_vaga %}
+              <span class="chip">{{ kw }}</span>
+              {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-curriculo" role="tabpanel" class="card tab-panel {% if current_tab == 'curriculo' %}active{% endif %}" data-tab-panel="curriculo">
+        {% if selected.status == 'generating' %}
+        <div class="empty-tab">
+          <p><span class="spinner spinner-lg" style="color: var(--primary); vertical-align: middle;" aria-hidden="true"></span> Gerando currículo adaptado, cover letter e PDF de 1 página…</p>
+          <p style="font-size: 0.84rem;">Assim que terminar, o preview aparecerá automaticamente aqui.</p>
+        </div>
+        {% elif selected.has_resume and selected.curriculo %}
+        <h2>Currículo Adaptado ({{ selected.curriculo.idioma | upper }})</h2>
+        {% if selected.exported_pdf_path %}
+        <div class="exported-banner" translate="no">
+          <strong>PDF salvo na pasta padrão:</strong>
+          <code>{{ selected.exported_pdf_path }}</code>
+        </div>
+        {% endif %}
+        <ul class="bullet-list" style="margin-bottom: 12px;">
+          {% for nota in selected.curriculo.notas_adaptacao %}
+          <li>
+            <svg class="bullet-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span>{{ nota }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        <div class="preview-stage">
+          <iframe src="/runs/{{ selected.run_id }}/preview?v={{ selected.updated_at }}" class="preview-frame" title="Preview do currículo adaptado"></iframe>
+        </div>
+        {% else %}
+        <div class="empty-tab">
+          <p>Você ainda não gerou o currículo e a cover letter adaptados para esta vaga.</p>
+          <form method="post" action="/runs/{{ selected.run_id }}/generate" data-loading-form data-requires-folders="1" style="display: inline-flex; align-items: center; gap: 10px;">
+            <input type="hidden" name="submission_id" value="{{ submission_id }}" />
+            <button type="submit" class="btn btn-primary" {% if selected_busy %}disabled{% endif %}>
+              Gerar Currículo + Cover Letter
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </section>
+
+      <section id="panel-cover" role="tabpanel" class="card tab-panel {% if current_tab == 'cover' %}active{% endif %}" data-tab-panel="cover">
+        {% if selected.status == 'generating' %}
+        <div class="empty-tab">
+          <p><span class="spinner spinner-lg" style="color: var(--primary); vertical-align: middle;" aria-hidden="true"></span> Gerando sua cover letter adaptada junto com o currículo…</p>
+          <p style="font-size: 0.84rem;">Assim que terminar, ela aparecerá pronta para copiar aqui.</p>
+        </div>
+        {% elif selected.curriculo and selected.curriculo.cover_letter %}
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+          <h2 style="margin-bottom: 0;">Cover Letter ({{ selected.curriculo.idioma | upper }})</h2>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" data-copy-target="cover-letter-text">
+              Copiar Cover Letter
+            </button>
+            <button
+              type="button"
+              id="download-cover-pdf-btn"
+              class="btn btn-secondary btn-sm"
+              data-pdf-url="/runs/{{ selected.run_id }}/cover-letter/pdf"
+              {% if selected_busy %}disabled{% endif %}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Gerar PDF
+            </button>
+            <a href="/runs/{{ selected.run_id }}/cover-letter" class="btn btn-secondary btn-sm">
+              Baixar .txt
+            </a>
+          </div>
+        </div>
+
+        {% if selected.curriculo.cover_letter_assunto %}
+        <div class="subject-box">
+          <div style="font-size: 0.88rem;">
+            <strong style="color: var(--text-secondary);">Assunto:</strong>
+            <span id="cover-letter-subject">{{ selected.curriculo.cover_letter_assunto }}</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-target="cover-letter-subject">
+            Copiar assunto
+          </button>
+        </div>
+        {% endif %}
+
+        <textarea id="cover-letter-text" aria-label="Texto da Cover Letter" style="min-height: 360px;">{{ selected.curriculo.cover_letter }}</textarea>
+        <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 8px;">
+          Ajuste qualquer frase acima se quiser antes de clicar em <strong>Copiar Cover Letter</strong> ou <strong>Gerar PDF</strong> (suas edições são salvas automaticamente no PDF).
+        </p>
+        {% else %}
+        <div class="empty-tab">
+          <p>A cover letter é gerada automaticamente junto com o currículo adaptado.</p>
+          <form method="post" action="/runs/{{ selected.run_id }}/generate" data-loading-form data-requires-folders="1" style="display: inline-flex; align-items: center; gap: 10px;">
+            <input type="hidden" name="submission_id" value="{{ submission_id }}" />
+            <button type="submit" class="btn btn-primary" {% if selected_busy %}disabled{% endif %}>
+              {% if selected.has_resume %}Regerar Currículo + Cover Letter{% else %}Gerar Currículo + Cover Letter{% endif %}
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </section>
+
+      <section id="panel-vaga" role="tabpanel" class="card tab-panel {% if current_tab == 'vaga' %}active{% endif %}" data-tab-panel="vaga">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+          <h2 style="margin-bottom: 0;">Descrição da Vaga</h2>
+          {% if selected_busy %}
+            <span class="badge badge-queued">Edição bloqueada durante processamento</span>
+          {% else %}
+            <span class="badge badge-medio" id="dirty-indicator" style="display: none;">Alterações não salvas</span>
+          {% endif %}
+        </div>
+        <p class="subtitle">
+          Colou o texto errado ou pela metade? Edite abaixo para regerar o currículo ou reanalisar o score. Espaços extras e caracteres invisíveis são limpos automaticamente.
+        </p>
+        <form method="post" action="/runs/{{ selected.run_id }}/update-job" data-loading-form>
+          <input type="hidden" name="submission_id" value="{{ submission_id }}" />
+          <input type="hidden" name="acao" value="regenerate" data-action-input />
+          <textarea
+            name="vaga_texto"
+            aria-label="Descrição da vaga"
+            data-min-length="{{ min_job_chars }}"
+            data-dirty-watch
+            {% if selected_busy %}readonly{% endif %}
+            required
+          >{{ edit_vaga_texto }}</textarea>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px;">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              data-action="regenerate"
+              {% if selected_busy %}disabled{% endif %}
+            >
+              Salvar e Regerar Currículo
+            </button>
+            <button
+              type="submit"
+              class="btn btn-secondary"
+              data-action="reanalyze"
+              {% if selected_busy %}disabled{% endif %}
+            >
+              Salvar e Reanalisar Score
+            </button>
+          </div>
+        </form>
+      </section>
+      {% endif %}
+    </main>
+  </div>
+
+  <script>
+    const MIN_CHARS = Number(document.body.dataset.minChars || 100);
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+
+    function showToast(message, isError = false) {
+      if (!toastEl) return;
+      toastEl.textContent = message;
+      toastEl.classList.toggle('toast-error', isError);
+      toastEl.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3400);
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    // 1. Home: contador mínimo de caracteres + Ctrl+Enter + envio AJAX com loading estético
+    const homeForm = document.getElementById('home-analyze-form');
+    const homeCard = document.getElementById('home-card');
+    const empresaInput = document.getElementById('empresa-input');
+    const vagaTextarea = document.getElementById('vaga-textarea');
+    const charCounter = document.getElementById('char-counter');
+    const analyzeBtn = document.getElementById('analyze-submit-btn');
+    const homeSubInput = document.getElementById('home-submission-id');
+    let homeSending = false;
+
+    function updateCharCounter() {
+      if (!vagaTextarea || !charCounter || !analyzeBtn) return;
+      const len = vagaTextarea.value.trim().length;
+      if (len >= MIN_CHARS) {
+        charCounter.textContent = `${len} caracteres — pronto para analisar`;
+        charCounter.className = 'char-counter tabular is-valid';
+        analyzeBtn.disabled = homeSending;
+      } else {
+        charCounter.textContent = `${len} / ${MIN_CHARS} caracteres mínimos`;
+        charCounter.className = len > 0 ? 'char-counter tabular is-short' : 'char-counter tabular';
+        analyzeBtn.disabled = true;
+      }
+    }
+
+    if (vagaTextarea) {
+      vagaTextarea.addEventListener('input', updateCharCounter);
+      vagaTextarea.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !analyzeBtn.disabled) {
+          e.preventDefault();
+          homeForm.requestSubmit();
+        }
+      });
+      updateCharCounter();
+    }
+
+    const pasteBtn = document.getElementById('paste-clipboard-btn');
+    if (pasteBtn && vagaTextarea) {
+      pasteBtn.addEventListener('click', async () => {
+        try {
+          const text = await navigator.clipboard.readText();
+          if (!text || !text.trim()) {
+            showToast('Área de transferência vazia.', true);
+            return;
+          }
+          vagaTextarea.value = text;
+          updateCharCounter();
+          vagaTextarea.focus();
+          showToast('Descrição colada da área de transferência.');
+        } catch (_) {
+          vagaTextarea.focus();
+          showToast('Permissão negada pelo navegador — use Ctrl+V na caixa.', true);
+        }
+      });
+    }
+
+    // Filtro rápido na barra lateral (busca por empresa/cargo + toggle ≥ 75)
+    const sidebarSearch = document.getElementById('sidebar-search');
+    const filterStrongBtn = document.getElementById('filter-strong-btn');
+    let onlyStrong = false;
+
+    function applySidebarFilters() {
+      const q = (sidebarSearch ? sidebarSearch.value : '').trim().toLowerCase();
+      const items = document.querySelectorAll('[data-sidebar-run]');
+      let visibleCount = 0;
+      items.forEach((item) => {
+        const text = (item.dataset.search || '').toLowerCase();
+        const rawScore = item.dataset.score;
+        const score = rawScore !== undefined && rawScore !== '' ? Number(rawScore) : null;
+        const matchesQuery = !q || text.includes(q);
+        const matchesScore = !onlyStrong || (score !== null && score >= 75);
+        const show = matchesQuery && matchesScore;
+        item.style.display = show ? '' : 'none';
+        if (show) visibleCount += 1;
+      });
+      const list = document.getElementById('history-list');
+      if (list) {
+        let noMatch = document.getElementById('history-no-match');
+        if (items.length > 0 && visibleCount === 0) {
+          if (!noMatch) {
+            noMatch = document.createElement('div');
+            noMatch.id = 'history-no-match';
+            noMatch.className = 'history-empty-box';
+            noMatch.textContent = 'Nenhuma vaga encontrada com esse filtro.';
+            list.appendChild(noMatch);
+          }
+        } else if (noMatch) {
+          noMatch.remove();
+        }
+      }
+    }
+
+    if (sidebarSearch) sidebarSearch.addEventListener('input', applySidebarFilters);
+    if (filterStrongBtn) {
+      filterStrongBtn.addEventListener('click', () => {
+        onlyStrong = !onlyStrong;
+        filterStrongBtn.setAttribute('aria-pressed', onlyStrong ? 'true' : 'false');
+        applySidebarFilters();
+      });
+    }
+
+    function buildSidebarBadge(run) {
+      if (run.status === 'queued') {
+        return '<span class="badge badge-queued"><span class="spinner" aria-hidden="true"></span> Fila</span>';
+      }
+      if (run.status === 'analyzing') {
+        return `<span class="badge badge-busy"><span class="spinner" aria-hidden="true"></span> ${run.progress_percent}%</span>`;
+      }
+      if (run.status === 'generating') {
+        return `<span class="badge badge-busy"><span class="spinner" aria-hidden="true"></span> PDF ${run.progress_percent}%</span>`;
+      }
+      if (run.status === 'error') {
+        return '<span class="badge badge-error">Erro</span>';
+      }
+      if (run.nota_geral !== null && run.nota_geral !== undefined) {
+        return `<span class="badge badge-${run.veredito || 'neutral'}">${run.nota_geral}</span>`;
+      }
+      return '';
+    }
+
+    function prependRunToSidebar(run) {
+      const list = document.getElementById('history-list');
+      if (!list) return;
+      if (document.querySelector(`[data-sidebar-run="${CSS.escape(run.run_id)}"]`)) return;
+
+      const emptyMsg = document.getElementById('history-empty');
+      if (emptyMsg) emptyMsg.remove();
+
+      const a = document.createElement('a');
+      a.href = run.is_initial_loading ? '#' : `/runs/${run.run_id}`;
+      a.className = `history-item newly-added ${run.is_initial_loading ? 'is-locked' : ''}`;
+      a.dataset.sidebarRun = run.run_id;
+      a.dataset.locked = run.is_initial_loading ? '1' : '0';
+      a.dataset.score = run.nota_geral !== null && run.nota_geral !== undefined ? String(run.nota_geral) : '';
+      a.dataset.search = `${run.cargo || ''} ${run.empresa || ''}`.toLowerCase();
+      if (run.is_initial_loading) {
+        a.setAttribute('aria-disabled', 'true');
+        a.tabIndex = -1;
+        a.title = 'Aguardando conclusão da análise…';
+      }
+
+      a.innerHTML = `
+        <div class="history-top">
+          <span class="history-role" data-sb-cargo title="${escapeHtml(run.cargo)}">${escapeHtml(run.cargo)}</span>
+          <span data-sb-badge>${buildSidebarBadge(run)}</span>
+        </div>
+        <div class="history-sub">
+          <span class="history-company" data-sb-empresa>${escapeHtml(run.empresa)}</span>
+          <span data-sb-meta>${escapeHtml((run.idioma_vaga || '').toUpperCase())}</span>
+        </div>
+        ${run.is_initial_loading ? `
+        <div class="sb-mini-progress" data-sb-bar>
+          <div class="sb-mini-fill" data-sb-fill style="width: ${run.progress_percent || 5}%;"></div>
+        </div>` : ''}
+      `;
+      list.prepend(a);
+
+      const countEl = document.getElementById('history-count');
+      if (countEl) countEl.textContent = String(list.querySelectorAll('[data-sidebar-run]').length);
+      const pill = document.getElementById('sidebar-active-pill');
+      if (pill) pill.style.display = 'inline-flex';
+      applySidebarFilters();
+    }
+
+    if (homeForm) {
+      homeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (homeSending) return;
+        const len = vagaTextarea.value.trim().length;
+        if (len < MIN_CHARS) {
+          showToast(`Cole pelo menos ${MIN_CHARS} caracteres da vaga.`, true);
+          vagaTextarea.focus();
+          return;
+        }
+
+        homeSending = true;
+        analyzeBtn.disabled = true;
+        homeCard.classList.add('is-sending');
+        analyzeBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Enviando para o agy…';
+
+        const startedAt = Date.now();
+        try {
+          const formData = new FormData(homeForm);
+          const res = await fetch('/api/analyze', { method: 'POST', body: formData });
+          const data = await res.json();
+
+          const elapsed = Date.now() - startedAt;
+          if (elapsed < 550) {
+            await new Promise((r) => setTimeout(r, 550 - elapsed));
+          }
+
+          if (!res.ok) {
+            throw new Error(data.error || 'Não foi possível enviar a vaga.');
+          }
+
+          analyzeBtn.classList.add('btn-success');
+          analyzeBtn.textContent = 'Adicionada à fila!';
+          prependRunToSidebar(data.run);
+          ensurePolling();
+
+          empresaInput.value = '';
+          vagaTextarea.value = '';
+          if (data.next_submission_id && homeSubInput) {
+            homeSubInput.value = data.next_submission_id;
+          }
+
+          showToast('Vaga enviada para a barra lateral — analisando em segundo plano.');
+
+          await new Promise((r) => setTimeout(r, 420));
+          analyzeBtn.classList.remove('btn-success');
+          analyzeBtn.textContent = 'Analisar Vaga';
+          homeCard.classList.remove('is-sending');
+          homeSending = false;
+          updateCharCounter();
+          vagaTextarea.focus();
+        } catch (err) {
+          homeCard.classList.remove('is-sending');
+          analyzeBtn.classList.remove('btn-success');
+          analyzeBtn.textContent = 'Analisar Vaga';
+          homeSending = false;
+          updateCharCounter();
+          showToast(err.message || 'Erro ao enviar a vaga.', true);
+        }
+      });
+    }
+
+    // 2. Formulários de detalhe (trava duplo clique + bfcache) + modal nativo de exclusão
+    let isSubmitting = false;
+    const detailSubmitButtons = () => document.querySelectorAll('form[data-loading-form] button[type="submit"], form[data-confirm-delete] button[type="submit"]');
+    detailSubmitButtons().forEach((btn) => {
+      btn.dataset.originalText = btn.textContent.trim();
+    });
+
+    window.addEventListener('pageshow', (event) => {
+      if (!event.persisted) return;
+      isSubmitting = false;
+      const selectedBusy = document.body.dataset.selectedBusy === '1';
+      detailSubmitButtons().forEach((btn) => {
+        if (!selectedBusy) btn.disabled = false;
+        if (btn.dataset.originalText) btn.textContent = btn.dataset.originalText;
+      });
+    });
+
+    let hasUnsavedEdits = false;
+    window.addEventListener('beforeunload', (e) => {
+      if (hasUnsavedEdits && !isSubmitting) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    // Estado dinâmico das pastas configuradas (perfil base + pasta padrão dos PDFs)
+    const folderState = {
+      profileDir: document.body.dataset.profileDir || '',
+      profileValid: document.body.dataset.profileValid === '1',
+      pdfOutputDir: document.body.dataset.pdfOutputDir || '',
+      foldersReady: document.body.dataset.foldersReady === '1',
+    };
+
+    const folderSetupModal = document.getElementById('folder-setup-modal');
+    const closeFolderSetupBtn = document.getElementById('close-folder-setup-btn');
+    const cancelFolderSetupBtn = document.getElementById('cancel-folder-setup-btn');
+    const folderSetupForm = document.getElementById('folder-setup-form');
+    const saveFolderSetupBtn = document.getElementById('save-folder-setup-btn');
+    const setupProfileInput = document.getElementById('setup-profile-dir');
+    const setupPdfInput = document.getElementById('setup-pdf-dir');
+    const setupFolderError = document.getElementById('setup-folder-error');
+
+    const settingsProfileInput = document.getElementById('settings-profile-dir');
+    const settingsPdfInput = document.getElementById('settings-pdf-dir');
+    const settingsProfileBadge = document.getElementById('settings-profile-badge');
+    const settingsPdfBadge = document.getElementById('settings-pdf-badge');
+    const settingsFolderError = document.getElementById('settings-folder-error');
+    const sidebarProfileEl = document.getElementById('sidebar-profile-dir');
+    const sidebarPdfEl = document.getElementById('sidebar-pdf-dir');
+
+    let pendingFolderAction = null;
+
+    function setInlineError(el, msg) {
+      if (!el) return;
+      el.textContent = msg || '';
+      el.classList.toggle('visible', Boolean(msg));
+    }
+
+    function syncFolderUI(data) {
+      if (!data) return;
+      if (typeof data.profile_dir === 'string') folderState.profileDir = data.profile_dir;
+      if (typeof data.profile_valid === 'boolean') folderState.profileValid = data.profile_valid;
+      if (typeof data.pdf_output_dir === 'string') folderState.pdfOutputDir = data.pdf_output_dir;
+      if (typeof data.folders_ready === 'boolean') {
+        folderState.foldersReady = data.folders_ready;
+      } else {
+        folderState.foldersReady = folderState.profileValid && Boolean(folderState.pdfOutputDir);
+      }
+
+      document.body.dataset.profileDir = folderState.profileDir;
+      document.body.dataset.profileValid = folderState.profileValid ? '1' : '0';
+      document.body.dataset.pdfOutputDir = folderState.pdfOutputDir;
+      document.body.dataset.foldersReady = folderState.foldersReady ? '1' : '0';
+
+      if (sidebarProfileEl) sidebarProfileEl.textContent = folderState.profileDir || 'Não configurada';
+      if (sidebarPdfEl) {
+        sidebarPdfEl.textContent = folderState.pdfOutputDir || 'Não configurada';
+        sidebarPdfEl.classList.toggle('sidebar-path-unset', !folderState.pdfOutputDir);
+      }
+      if (settingsProfileInput) settingsProfileInput.value = folderState.profileDir;
+      if (settingsPdfInput) settingsPdfInput.value = folderState.pdfOutputDir;
+      if (setupProfileInput) setupProfileInput.value = folderState.profileDir;
+      if (setupPdfInput) setupPdfInput.value = folderState.pdfOutputDir;
+
+      if (settingsProfileBadge) {
+        settingsProfileBadge.textContent = folderState.profileValid ? 'Válida' : 'Arquivos ausentes';
+        settingsProfileBadge.className = `badge ${folderState.profileValid ? 'badge-forte' : 'badge-error'}`;
+      }
+      if (settingsPdfBadge) {
+        settingsPdfBadge.textContent = folderState.pdfOutputDir ? 'Configurada' : 'Não configurada';
+        settingsPdfBadge.className = `badge ${folderState.pdfOutputDir ? 'badge-forte' : 'badge-medio'}`;
+      }
+    }
+
+    function openFolderSetupModal(action) {
+      pendingFolderAction = action;
+      setInlineError(setupFolderError, '');
+      if (setupProfileInput) setupProfileInput.value = folderState.profileDir;
+      if (setupPdfInput) setupPdfInput.value = folderState.pdfOutputDir;
+      if (folderSetupModal && typeof folderSetupModal.showModal === 'function') {
+        folderSetupModal.showModal();
+        if (!folderState.profileValid && setupProfileInput) {
+          setupProfileInput.focus();
+        } else if (setupPdfInput) {
+          setupPdfInput.focus();
+        }
+      }
+    }
+
+    function closeFolderSetupModal() {
+      pendingFolderAction = null;
+      setInlineError(setupFolderError, '');
+      if (folderSetupModal && folderSetupModal.open) folderSetupModal.close();
+    }
+
+    if (closeFolderSetupBtn) closeFolderSetupBtn.addEventListener('click', closeFolderSetupModal);
+    if (cancelFolderSetupBtn) cancelFolderSetupBtn.addEventListener('click', closeFolderSetupModal);
+    if (folderSetupModal) {
+      folderSetupModal.addEventListener('click', (e) => {
+        if (e.target === folderSetupModal) closeFolderSetupModal();
+      });
+    }
+
+    // Seletor nativo de pastas do sistema operacional (`POST /api/pick-folder`)
+    document.querySelectorAll('[data-pick-folder]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.dataset.pickFolder;
+        const targetInput = document.getElementById(targetId);
+        if (!targetInput) return;
+
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Abrindo…';
+        try {
+          const fd = new FormData();
+          fd.append('initial_dir', targetInput.value.trim());
+          fd.append('title', btn.dataset.pickTitle || 'Escolher pasta');
+          const res = await fetch('/api/pick-folder', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Não foi possível abrir o seletor de pastas.');
+          if (!data.cancelled && data.path) {
+            targetInput.value = data.path;
+            targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+            setInlineError(settingsFolderError, '');
+            setInlineError(setupFolderError, '');
+          }
+        } catch (err) {
+          showToast(err.message || 'Digite o caminho da pasta manualmente.', true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
+    });
+
+    if (folderSetupForm) {
+      folderSetupForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setInlineError(setupFolderError, '');
+
+        const profileDirVal = setupProfileInput ? setupProfileInput.value.trim() : '';
+        const pdfDirVal = setupPdfInput ? setupPdfInput.value.trim() : '';
+        if (!profileDirVal) {
+          setInlineError(setupFolderError, 'Informe a pasta do seu currículo base.');
+          if (setupProfileInput) setupProfileInput.focus();
+          return;
+        }
+        if (!pdfDirVal) {
+          setInlineError(setupFolderError, 'Escolha a pasta padrão onde os PDFs serão salvos.');
+          if (setupPdfInput) setupPdfInput.focus();
+          return;
+        }
+
+        if (saveFolderSetupBtn) {
+          saveFolderSetupBtn.disabled = true;
+          saveFolderSetupBtn.textContent = 'Salvando…';
+        }
+        try {
+          const fd = new FormData();
+          fd.append('profile_dir', profileDirVal);
+          fd.append('pdf_output_dir', pdfDirVal);
+          const res = await fetch('/api/preferences', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Não foi possível salvar as pastas.');
+
+          syncFolderUI(data);
+          const nextAction = pendingFolderAction;
+          closeFolderSetupModal();
+          showToast('Pastas padrão configuradas! Iniciando geração…');
+
+          if (nextAction && nextAction.type === 'form' && nextAction.form) {
+            if (nextAction.submitter && typeof nextAction.form.requestSubmit === 'function') {
+              nextAction.form.requestSubmit(nextAction.submitter);
+            } else if (typeof nextAction.form.requestSubmit === 'function') {
+              nextAction.form.requestSubmit();
+            } else {
+              nextAction.form.submit();
+            }
+          } else if (nextAction && nextAction.type === 'cover-pdf') {
+            triggerCoverLetterPdfDownload();
+          }
+        } catch (err) {
+          setInlineError(setupFolderError, err.message || 'Erro ao salvar pastas.');
+        } finally {
+          if (saveFolderSetupBtn) {
+            saveFolderSetupBtn.disabled = false;
+            saveFolderSetupBtn.textContent = 'Salvar e continuar';
+          }
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-loading-form]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        if (isSubmitting) {
+          e.preventDefault();
+          return;
+        }
+        const ta = form.querySelector('textarea[data-min-length]');
+        if (ta && !ta.readOnly) {
+          const minLen = Number(ta.dataset.minLength || MIN_CHARS);
+          if (ta.value.trim().length < minLen) {
+            e.preventDefault();
+            showToast(`A descrição precisa ter pelo menos ${minLen} caracteres.`, true);
+            ta.focus();
+            return;
+          }
+        }
+        const submitter = e.submitter || form.querySelector('button[type="submit"]');
+        const actionInput = form.querySelector('[data-action-input]');
+        const effectiveAction =
+          (submitter && submitter.dataset.action) ||
+          (actionInput ? actionInput.value : '');
+        const needsFolders =
+          form.dataset.requiresFolders === '1' || effectiveAction === 'regenerate';
+
+        if (needsFolders && !folderState.foldersReady) {
+          e.preventDefault();
+          openFolderSetupModal({ type: 'form', form, submitter });
+          return;
+        }
+
+        isSubmitting = true;
+        hasUnsavedEdits = false;
+        if (actionInput && submitter && submitter.dataset.action) {
+          actionInput.value = submitter.dataset.action;
+        }
+        if (submitter) submitter.textContent = 'Enviando…';
+        detailSubmitButtons().forEach((btn) => { btn.disabled = true; });
+      });
+    });
+
+    // Modal nativo de confirmação de exclusão
+    const deleteModal = document.getElementById('delete-modal');
+    const closeDeleteBtn = document.getElementById('close-delete-btn');
+    const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+    const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+    let pendingDeleteForm = null;
+
+    document.querySelectorAll('form[data-confirm-delete]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        if (form.dataset.confirmed === '1') return;
+        e.preventDefault();
+        pendingDeleteForm = form;
+        if (deleteModal && typeof deleteModal.showModal === 'function') {
+          deleteModal.showModal();
+        } else if (window.confirm('Excluir esta análise permanentemente?')) {
+          form.dataset.confirmed = '1';
+          form.submit();
+        }
+      });
+    });
+
+    function closeDeleteDialog() {
+      pendingDeleteForm = null;
+      if (deleteModal && deleteModal.open) deleteModal.close();
+    }
+    if (closeDeleteBtn) closeDeleteBtn.addEventListener('click', closeDeleteDialog);
+    if (cancelDeleteBtn) cancelDeleteBtn.addEventListener('click', closeDeleteDialog);
+    if (deleteModal) {
+      deleteModal.addEventListener('click', (e) => {
+        if (e.target === deleteModal) closeDeleteDialog();
+      });
+    }
+    if (confirmDeleteBtn) {
+      confirmDeleteBtn.addEventListener('click', () => {
+        if (!pendingDeleteForm) return;
+        const form = pendingDeleteForm;
+        closeDeleteDialog();
+        hasUnsavedEdits = false;
+        isSubmitting = true;
+        form.dataset.confirmed = '1';
+        form.submit();
+      });
+    }
+
+    // 3. Indicador de alterações não salvas na aba Descrição da Vaga
+    const dirtyTextarea = document.querySelector('[data-dirty-watch]');
+    const dirtyIndicator = document.getElementById('dirty-indicator');
+    if (dirtyTextarea && dirtyIndicator) {
+      const initialValue = dirtyTextarea.value;
+      dirtyTextarea.addEventListener('input', () => {
+        hasUnsavedEdits = dirtyTextarea.value !== initialValue;
+        dirtyIndicator.style.display = hasUnsavedEdits ? 'inline-flex' : 'none';
+      });
+    }
+
+    // 4. Abas acessíveis (clique + setas Esquerda/Direita) + Copiar Cover Letter
+    const tabButtons = Array.from(document.querySelectorAll('[data-tab-target]'));
+    const tabPanels = document.querySelectorAll('[data-tab-panel]');
+
+    function activateTab(btn) {
+      const target = btn.dataset.tabTarget;
+      tabButtons.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      tabPanels.forEach((p) => p.classList.toggle('active', p.dataset.tabPanel === target));
+      const url = new URL(window.location);
+      url.searchParams.set('tab', target);
+      window.history.replaceState({}, '', url);
+    }
+
+    tabButtons.forEach((btn, idx) => {
+      btn.addEventListener('click', () => activateTab(btn));
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          const next = tabButtons[(idx + 1) % tabButtons.length];
+          activateTab(next);
+          next.focus();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const prev = tabButtons[(idx - 1 + tabButtons.length) % tabButtons.length];
+          activateTab(prev);
+          prev.focus();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const el = document.getElementById(btn.dataset.copyTarget);
+        if (!el) return;
+        const text = ('value' in el ? el.value : el.textContent) || '';
+        try {
+          await navigator.clipboard.writeText(text.trim());
+          const prev = btn.textContent;
+          btn.textContent = 'Copiado!';
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        } catch (_) {
+          if ('select' in el) el.select();
+        }
+      });
+    });
+
+    const coverPdfBtn = document.getElementById('download-cover-pdf-btn');
+    const coverTextEl = document.getElementById('cover-letter-text');
+
+    async function triggerCoverLetterPdfDownload() {
+      if (!coverPdfBtn || !coverTextEl) return;
+      const text = coverTextEl.value.trim();
+      if (!text) {
+        showToast('O texto da cover letter está vazio.', true);
+        return;
+      }
+      const originalHtml = coverPdfBtn.innerHTML;
+      coverPdfBtn.disabled = true;
+      coverPdfBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Gerando PDF…';
+      try {
+        const fd = new FormData();
+        fd.append('cover_letter', text);
+        const res = await fetch(coverPdfBtn.dataset.pdfUrl, { method: 'POST', body: fd });
+        if (!res.ok) {
+          let msg = 'Não foi possível gerar o PDF da cover letter.';
+          try {
+            const err = await res.json();
+            if (err.detail) msg = err.detail;
+          } catch (_) {}
+          throw new Error(msg);
+        }
+        const exportedPath = res.headers.get('x-exported-path');
+        const blob = await res.blob();
+        const disp = res.headers.get('content-disposition') || '';
+        const match = disp.match(/filename="?([^"]+)"?/);
+        const filename = match ? match[1] : 'Cover-Letter.pdf';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(
+          exportedPath
+            ? 'PDF da Cover Letter salvo na pasta padrão e baixado!'
+            : 'PDF da Cover Letter gerado e baixado!'
+        );
+      } catch (err) {
+        showToast(err.message || 'Erro ao gerar PDF.', true);
+      } finally {
+        coverPdfBtn.disabled = false;
+        coverPdfBtn.innerHTML = originalHtml;
+      }
+    }
+
+    if (coverPdfBtn && coverTextEl) {
+      coverPdfBtn.addEventListener('click', () => {
+        if (!folderState.foldersReady) {
+          openFolderSetupModal({ type: 'cover-pdf' });
+          return;
+        }
+        triggerCoverLetterPdfDownload();
+      });
+    }
+
+    // 5. Cronômetro + Polling ao vivo na sidebar
+    const selectedId = document.body.dataset.selectedId;
+    let selectedWasBusy = document.body.dataset.selectedBusy === '1';
+    let clockOffsetSec = (Date.now() / 1000) - Number(document.body.dataset.serverNow || (Date.now() / 1000));
+
+    const liveBox = document.getElementById('live-progress-box');
+    const liveElapsed = document.getElementById('live-elapsed');
+    let activeStartedAt = liveBox && liveBox.dataset.startedAt ? Number(liveBox.dataset.startedAt) : null;
+
+    function formatElapsed(seconds) {
+      const s = Math.max(0, Math.floor(seconds));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function updateElapsed() {
+      if (!liveElapsed || !activeStartedAt) return;
+      const nowServer = (Date.now() / 1000) - clockOffsetSec;
+      liveElapsed.textContent = formatElapsed(nowServer - activeStartedAt);
+    }
+
+    if (liveElapsed && activeStartedAt) {
+      updateElapsed();
+      setInterval(updateElapsed, 1000);
+    }
+
+    let pollTimer = null;
+
+    function ensurePolling() {
+      if (!pollTimer) {
+        pollTimer = setInterval(pollStatus, 1500);
+      }
+    }
+
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        clockOffsetSec = (Date.now() / 1000) - data.now;
+
+        const pill = document.getElementById('sidebar-active-pill');
+        if (pill) pill.style.display = data.has_busy ? 'inline-flex' : 'none';
+
+        for (const run of data.runs) {
+          let item = document.querySelector(`[data-sidebar-run="${CSS.escape(run.run_id)}"]`);
+          if (!item) {
+            prependRunToSidebar(run);
+            item = document.querySelector(`[data-sidebar-run="${CSS.escape(run.run_id)}"]`);
+          }
+
+          if (item) {
+            const wasLocked = item.dataset.locked === '1';
+            const nowLocked = Boolean(run.is_initial_loading);
+
+            const cargoEl = item.querySelector('[data-sb-cargo]');
+            const empresaEl = item.querySelector('[data-sb-empresa]');
+            const badgeEl = item.querySelector('[data-sb-badge]');
+            const metaEl = item.querySelector('[data-sb-meta]');
+            const barEl = item.querySelector('[data-sb-bar]');
+            const fillEl = item.querySelector('[data-sb-fill]');
+
+            if (cargoEl) {
+              cargoEl.textContent = run.cargo;
+              cargoEl.title = run.cargo;
+            }
+            if (empresaEl) empresaEl.textContent = run.empresa;
+            item.dataset.score = run.nota_geral !== null && run.nota_geral !== undefined ? String(run.nota_geral) : '';
+            item.dataset.search = `${run.cargo || ''} ${run.empresa || ''}`.toLowerCase();
+            if (badgeEl) badgeEl.innerHTML = buildSidebarBadge(run);
+            if (metaEl) {
+              const pdfTag = run.has_resume ? '<span class="badge badge-pdf">PDF</span> ' : '';
+              metaEl.innerHTML = pdfTag + (run.idioma_vaga || '').toUpperCase();
+            }
+            if (fillEl) fillEl.style.width = `${run.progress_percent}%`;
+
+            if (wasLocked && !nowLocked) {
+              item.dataset.locked = '0';
+              item.classList.remove('is-locked');
+              item.href = `/runs/${run.run_id}`;
+              item.removeAttribute('aria-disabled');
+              item.removeAttribute('tabindex');
+              item.removeAttribute('title');
+              if (barEl) barEl.remove();
+              if (run.status === 'ready') {
+                item.classList.add('just-ready');
+                showToast(`Análise concluída: ${run.empresa} (${run.nota_geral}/100)`);
+              } else if (run.status === 'error') {
+                showToast(`Erro ao analisar ${run.cargo}. Clique na lateral para ver.`, true);
+              }
+            }
+          }
+
+          if (selectedId && run.run_id === selectedId) {
+            if (run.is_busy) {
+              const msgEl = document.getElementById('live-progress-msg');
+              const pctEl = document.getElementById('live-progress-pct');
+              const fillEl = document.getElementById('live-progress-fill');
+              if (msgEl && run.progress_message) msgEl.textContent = run.progress_message;
+              if (pctEl) pctEl.textContent = `${run.progress_percent}%`;
+              if (fillEl) fillEl.style.width = `${run.progress_percent}%`;
+              if (run.started_at) activeStartedAt = run.started_at;
+            } else if (selectedWasBusy) {
+              window.location.reload();
+              return;
+            }
+          }
+        }
+
+        applySidebarFilters();
+        if (!data.has_busy && pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      } catch (_) {
+        // Ignora falha pontual de rede no polling
+      }
+    }
+
+    if (document.body.dataset.hasBusy === '1' || selectedWasBusy) {
+      ensurePolling();
+    }
+
+    // 6. Modal nativo (<dialog>) de Configurações de Esforço da IA
+    const settingsModal = document.getElementById('settings-modal');
+    const openSettingsBtn = document.getElementById('open-settings-btn');
+    const closeSettingsBtn = document.getElementById('close-settings-btn');
+    const cancelSettingsBtn = document.getElementById('cancel-settings-btn');
+    const settingsForm = document.getElementById('settings-form');
+    const saveSettingsBtn = document.getElementById('save-settings-btn');
+    const summaryPill = document.getElementById('settings-summary-pill');
+    const scoreModelHint = document.getElementById('score-model-hint');
+    const tailorModelHint = document.getElementById('tailor-model-hint');
+
+    const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+
+    function closeSettingsDialog() {
+      if (settingsModal && settingsModal.open) settingsModal.close();
+    }
+
+    if (openSettingsBtn && settingsModal) {
+      openSettingsBtn.addEventListener('click', () => {
+        setInlineError(settingsFolderError, '');
+        if (settingsProfileInput) settingsProfileInput.value = folderState.profileDir;
+        if (settingsPdfInput) settingsPdfInput.value = folderState.pdfOutputDir;
+        settingsModal.showModal();
+        loadUsage(false);
+      });
+      settingsModal.addEventListener('close', () => {
+        openSettingsBtn.focus();
+      });
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) closeSettingsDialog();
+      });
+    }
+    if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', closeSettingsDialog);
+    if (cancelSettingsBtn) cancelSettingsBtn.addEventListener('click', closeSettingsDialog);
+
+    // 7. Consulta assíncrona de cota disponível dos modelos (`GET /api/usage`)
+    const sbQuotaBody = document.getElementById('sidebar-quota-body');
+    const sbQuotaTitle = document.getElementById('sidebar-quota-title');
+    const sbRefreshBtn = document.getElementById('sidebar-refresh-usage-btn');
+    const modalUsageContainer = document.getElementById('modal-usage-container');
+    const modalRefreshBtn = document.getElementById('modal-refresh-usage-btn');
+    let usageLoading = false;
+
+    function quotaFillClass(pct) {
+      if (pct >= 50) return 'quota-fill-high';
+      if (pct >= 20) return 'quota-fill-mid';
+      return 'quota-fill-low';
+    }
+
+    function formatResetTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      const now = new Date();
+      const sameDay = d.toDateString() === now.toDateString();
+      const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(d);
+      if (sameDay) return `renova às ${timeFmt}`;
+      const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(d);
+      return `renova em ${dateFmt} às ${timeFmt}`;
+    }
+
+    function renderUsageUI(data) {
+      const groups = (data && data.groups) || [];
+      if (!groups.length) {
+        if (sbQuotaBody) sbQuotaBody.textContent = 'Cota indisponível.';
+        if (modalUsageContainer) modalUsageContainer.textContent = 'Nenhum dado de cota retornado.';
+        return;
+      }
+
+      // Na barra lateral, prioriza o grupo Gemini (ou o 1º disponível)
+      const primary = groups.find((g) => g.name.toLowerCase().includes('gemini')) || groups[0];
+      if (sbQuotaTitle) {
+        const shortName = primary.name.toLowerCase().includes('gemini') ? 'Gemini' : primary.name;
+        sbQuotaTitle.textContent = `Cota ${shortName}`;
+      }
+      if (sbQuotaBody) {
+        sbQuotaBody.innerHTML = primary.buckets.map((b) => `
+          <div class="quota-mini-row" title="${escapeHtml(b.label)}${b.reset_time ? ' · ' + escapeHtml(formatResetTime(b.reset_time)) : ''}">
+            <span>${escapeHtml(b.label)}</span>
+            <div class="quota-bar-track">
+              <div class="quota-bar-fill ${quotaFillClass(b.remaining_percent)}" style="width: ${b.remaining_percent}%;"></div>
+            </div>
+            <strong class="tabular" style="text-align: right;">${b.remaining_percent}%</strong>
+          </div>
+        `).join('');
+      }
+
+      // No modal de configurações, mostra todos os grupos com horário de renovação
+      if (modalUsageContainer) {
+        modalUsageContainer.innerHTML = groups.map((g) => `
+          <div class="quota-group">
+            <div class="quota-group-title" translate="no">${escapeHtml(g.name)}</div>
+            ${g.buckets.map((b) => {
+              const reset = formatResetTime(b.reset_time);
+              return `
+                <div class="quota-detail-row">
+                  <div class="quota-detail-top">
+                    <span>${escapeHtml(b.label)} ${reset ? `<span class="quota-reset">(${escapeHtml(reset)})</span>` : ''}</span>
+                    <strong class="tabular">${b.remaining_percent}%</strong>
+                  </div>
+                  <div class="quota-bar-track">
+                    <div class="quota-bar-fill ${quotaFillClass(b.remaining_percent)}" style="width: ${b.remaining_percent}%;"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `).join('');
+      }
+    }
+
+    async function loadUsage(forceRefresh = false) {
+      if (usageLoading) return;
+      usageLoading = true;
+      if (sbRefreshBtn) sbRefreshBtn.disabled = true;
+      if (modalRefreshBtn) {
+        modalRefreshBtn.disabled = true;
+        modalRefreshBtn.textContent = 'Atualizando…';
+      }
+      try {
+        const res = await fetch(`/api/usage${forceRefresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao consultar cota.');
+        renderUsageUI(data);
+        if (forceRefresh) showToast('Cota dos modelos atualizada.');
+      } catch (err) {
+        if (sbQuotaBody) sbQuotaBody.textContent = 'Cota indisponível no momento.';
+        if (modalUsageContainer) modalUsageContainer.textContent = err.message || 'Erro ao consultar cota.';
+      } finally {
+        usageLoading = false;
+        if (sbRefreshBtn) sbRefreshBtn.disabled = false;
+        if (modalRefreshBtn) {
+          modalRefreshBtn.disabled = false;
+          modalRefreshBtn.textContent = 'Atualizar cota';
+        }
+      }
+    }
+
+    if (sbRefreshBtn) sbRefreshBtn.addEventListener('click', () => loadUsage(true));
+    if (modalRefreshBtn) modalRefreshBtn.addEventListener('click', () => loadUsage(true));
+    loadUsage(false);
+
+    if (settingsForm) {
+      settingsForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setInlineError(settingsFolderError, '');
+        if (saveSettingsBtn) {
+          saveSettingsBtn.disabled = true;
+          saveSettingsBtn.textContent = 'Salvando…';
+        }
+        try {
+          const res = await fetch('/api/preferences', {
+            method: 'POST',
+            body: new FormData(settingsForm),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Erro ao salvar configurações.');
+          if (summaryPill) {
+            summaryPill.textContent = `${cap(data.score_effort)} / ${cap(data.tailor_effort)}`;
+          }
+          if (scoreModelHint) scoreModelHint.textContent = data.score_model;
+          if (tailorModelHint) tailorModelHint.textContent = data.tailor_model;
+          syncFolderUI(data);
+          closeSettingsDialog();
+          showToast('Configurações salvas!');
+        } catch (err) {
+          setInlineError(settingsFolderError, err.message || 'Erro ao salvar configurações.');
+          showToast(err.message || 'Erro ao salvar configurações.', true);
+        } finally {
+          if (saveSettingsBtn) {
+            saveSettingsBtn.disabled = false;
+            saveSettingsBtn.textContent = 'Salvar configurações';
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
