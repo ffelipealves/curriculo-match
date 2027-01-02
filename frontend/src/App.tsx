@@ -42,6 +42,30 @@ function parseRouteFromLocation(): { view: AppView; runId: string | null; tab: T
   return { view: runId ? 'run' : 'home', runId, tab };
 }
 
+function isSameRunSummary(a: RunSummary, b: RunSummary): boolean {
+  return (
+    a.run_id === b.run_id &&
+    a.updated_at === b.updated_at &&
+    a.status === b.status &&
+    a.progress_percent === b.progress_percent &&
+    a.progress_message === b.progress_message &&
+    a.started_at === b.started_at &&
+    a.error_message === b.error_message &&
+    a.empresa === b.empresa &&
+    a.cargo === b.cargo &&
+    a.nota_geral === b.nota_geral &&
+    a.veredito === b.veredito &&
+    a.has_analysis === b.has_analysis &&
+    a.has_resume === b.has_resume &&
+    a.pdf_pages === b.pdf_pages &&
+    a.application_status === b.application_status &&
+    a.applied_at === b.applied_at &&
+    a.application_updated_at === b.application_updated_at &&
+    a.application_url === b.application_url &&
+    a.application_notes === b.application_notes
+  );
+}
+
 function detailToSummary(detail: RunDetail, existing?: RunSummary): RunSummary {
   return {
     run_id: detail.run_id,
@@ -104,6 +128,8 @@ export function App() {
   const selectedRunIdRef = useRef<string | null>(selectedRunId);
   selectedRunIdRef.current = selectedRunId;
   const fetchingRunsRef = useRef(false);
+  const sseOpenRef = useRef(false);
+  const lastFocusSyncRef = useRef(0);
 
   const showToast = useCallback((message: string, isError = false) => {
     setToast({ message, isError });
@@ -159,16 +185,18 @@ export function App() {
       setServerClockOffsetMs(payload.now * 1000 - Date.now());
       setHasBusy(payload.has_busy);
       if (payload.min_job_chars) setMinJobChars(payload.min_job_chars);
-      setRuns(payload.runs);
 
       const prevMap = prevRunsRef.current;
       const nextMap = new Map<string, RunSummary>();
+      const stableRuns: RunSummary[] = [];
       let shouldReloadDetail = false;
       const curSelected = selectedRunIdRef.current;
 
       for (const run of payload.runs) {
-        nextMap.set(run.run_id, run);
         const prev = prevMap.get(run.run_id);
+        const stableRun = prev && isSameRunSummary(prev, run) ? prev : run;
+        stableRuns.push(stableRun);
+        nextMap.set(run.run_id, stableRun);
 
         const wasAnalyzing =
           prev && (prev.status === 'queued' || prev.status === 'analyzing');
@@ -208,6 +236,15 @@ export function App() {
       }
 
       prevRunsRef.current = nextMap;
+      setRuns((curr) => {
+        if (
+          curr.length === stableRuns.length &&
+          curr.every((item, idx) => item === stableRuns[idx])
+        ) {
+          return curr;
+        }
+        return stableRuns;
+      });
       if (shouldReloadDetail && curSelected) {
         void loadDetail(curSelected, true);
       }
@@ -263,6 +300,7 @@ export function App() {
     let lastActivityAt = Date.now();
 
     const handleStatus = (ev: MessageEvent) => {
+      sseOpenRef.current = true;
       lastActivityAt = Date.now();
       try {
         const data = JSON.parse(ev.data) as StatusPayload;
@@ -273,10 +311,12 @@ export function App() {
     };
 
     const handlePing = () => {
+      sseOpenRef.current = true;
       lastActivityAt = Date.now();
     };
 
     const closeSource = () => {
+      sseOpenRef.current = false;
       if (es) {
         es.removeEventListener('status', handleStatus as EventListener);
         es.removeEventListener('ping', handlePing);
@@ -302,6 +342,7 @@ export function App() {
       source.addEventListener('status', handleStatus as EventListener);
       source.addEventListener('ping', handlePing);
       source.onopen = () => {
+        sseOpenRef.current = true;
         lastActivityAt = Date.now();
         if (hasConnectedOnce) {
           void refreshRuns();
@@ -309,6 +350,7 @@ export function App() {
         hasConnectedOnce = true;
       };
       source.onerror = () => {
+        sseOpenRef.current = false;
         void refreshRuns();
         if (source.readyState === EventSource.CLOSED) {
           closeSource();
@@ -331,11 +373,13 @@ export function App() {
     }, 15000);
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        void refreshRuns();
-        if (!es || es.readyState === EventSource.CLOSED) {
-          connect();
-        }
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 500) return;
+      lastFocusSyncRef.current = now;
+      void refreshRuns();
+      if (!es || es.readyState === EventSource.CLOSED) {
+        connect();
       }
     };
 
@@ -358,11 +402,16 @@ export function App() {
     };
   }, [applyStatusSnapshot, refreshRuns]);
 
-  // Rede de segurança: enquanto houver vagas em andamento, consulta /api/runs a cada 2s
+  // Rede de segurança: pausa com a aba em segundo plano; consulta a cada 2s só se o SSE cair (ou 10s com SSE ativo)
   useEffect(() => {
     if (!hasBusy) return;
+    let ticks = 0;
     const id = window.setInterval(() => {
-      void refreshRuns();
+      if (document.visibilityState === 'hidden') return;
+      ticks += 1;
+      if (!sseOpenRef.current || ticks % 5 === 0) {
+        void refreshRuns();
+      }
     }, 2000);
     return () => window.clearInterval(id);
   }, [hasBusy, refreshRuns]);

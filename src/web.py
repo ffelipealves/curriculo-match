@@ -58,6 +58,7 @@ from src.storage import (
     RunSummary,
     create_pending_run,
     delete_run,
+    get_run_summary,
     list_runs,
     load_run,
     set_exported_cover_pdf,
@@ -157,13 +158,13 @@ def _pick_folder_native(initial_dir: str = "", title: str = "Escolher pasta") ->
 
 def _serialize_preferences() -> dict:
     prefs = load_effort_preferences(settings)
-    effective_profile = resolve_profile_dir(settings)
+    effective_profile = resolve_profile_dir(settings, prefs=prefs)
     missing = validate_profile_dir(effective_profile)
     profile_valid = len(missing) == 0
     pdf_output_dir = prefs.pdf_output_dir
 
-    score_cfg = resolve_active_ai_config(settings, effort=prefs.score_effort)
-    tailor_cfg = resolve_active_ai_config(settings, effort=prefs.tailor_effort)
+    score_cfg = resolve_active_ai_config(settings, effort=prefs.score_effort, prefs=prefs)
+    tailor_cfg = resolve_active_ai_config(settings, effort=prefs.tailor_effort, prefs=prefs)
     cli_avail = get_cli_availability(settings)
 
     api_keys: dict[str, dict] = {}
@@ -895,7 +896,7 @@ def api_analyze(
     dup_url = _get_duplicate_redirect(submission_id)
     if dup_url:
         existing_id = dup_url.rsplit("/", 1)[-1]
-        match = next((r for r in list_runs(settings) if r.run_id == existing_id), None)
+        match = get_run_summary(existing_id, settings)
         if match is not None:
             return JSONResponse(
                 {
@@ -918,7 +919,9 @@ def api_analyze(
     job_queue.enqueue_analysis(run_id, settings, ai_runner=run_structured)
     _remember_redirect(submission_id, f"/runs/{run_id}")
 
-    created = next(r for r in list_runs(settings) if r.run_id == run_id)
+    created = get_run_summary(run_id, settings)
+    if created is None:
+        created = next(r for r in list_runs(settings) if r.run_id == run_id)
     return JSONResponse(
         {
             "run": _serialize_summary(created),

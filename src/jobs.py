@@ -5,7 +5,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, Callable
 
 from src.ai import AIError, run_structured
-from src.config import Settings, load_effort_preferences
+from src.config import Settings, get_settings, load_effort_preferences
 from src.pdf import (
     build_cover_letter_files,
     build_resume_files,
@@ -270,4 +270,4 @@ class JobQueue:
             self._release(run_id)
 
 
-job_queue = JobQueue(max_workers=2)
+job_queue = JobQueue(max_workers=get_settings().job_max_workers)

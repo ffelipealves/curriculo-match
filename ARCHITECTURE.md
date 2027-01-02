@@ -67,7 +67,7 @@ flowchart LR
 ## 4. Contrato de arquivos em disco
 
 ### `outputs/curriculo-match.db` (SQLite)
-Índice local (modo WAL) sincronizado automaticamente com todas as pastas de `outputs/` (inclusive backfill de análises anteriores). Guarda metadados de listagem e os campos do funil de candidaturas (`application_status`, `applied_at`, `application_updated_at`, `application_url`, `application_notes`), também espelhados em `meta.json`.
+Índice local (modo WAL, com conexões reutilizadas por thread e cache de sincronização baseado no estado de `outputs/`) sincronizado automaticamente com todas as pastas de `outputs/` (inclusive backfill de análises anteriores). Guarda metadados de listagem e os campos do funil de candidaturas (`application_status`, `applied_at`, `application_updated_at`, `application_url`, `application_notes`), também espelhados em `meta.json`. Atualizações de progresso (`set_run_status`) gravam `meta.json` e atualizam o SQLite diretamente sem reler `analise.json`.
 
 ### `outputs/<run_id>/`
 - `vaga.txt` — texto sanitizado da vaga

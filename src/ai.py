@@ -26,6 +26,39 @@ ProgressCallback = Callable[[str, int], None]
 
 _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?```$", re.DOTALL | re.IGNORECASE)
 _OPENAI_REASONING_PREFIXES: tuple[str, ...] = ("o1", "o3", "o4", "gpt-5")
+_ORIG_HTTPX_POST = httpx.post
+_http_client_lock = threading.Lock()
+_http_client: httpx.Client | None = None
+
+
+def _lower_process_priority(pid: int | None, nice_value: int = 10) -> None:
+    """Reduz a prioridade de CPU de CLIs locais no Unix para não competir com jogos/apps."""
+    if not isinstance(pid, int) or pid <= 0 or not hasattr(os, "setpriority"):
+        return
+    try:
+        os.setpriority(os.PRIO_PROCESS, pid, nice_value)
+    except (OSError, PermissionError):
+        pass
+
+
+def _http_post(
+    url: str,
+    *,
+    headers: dict[str, str],
+    json: dict[str, Any],
+    timeout: float,
+) -> httpx.Response:
+    """Usa pool keep-alive compartilhado (httpx.Client) preservando compatibilidade com monkeypatch."""
+    global _http_client
+    if httpx.post is not _ORIG_HTTPX_POST:
+        return httpx.post(url, headers=headers, json=json, timeout=timeout)
+    with _http_client_lock:
+        if _http_client is None or _http_client.is_closed:
+            _http_client = httpx.Client(
+                limits=httpx.Limits(max_keepalive_connections=4, max_connections=8),
+            )
+        client = _http_client
+    return client.post(url, headers=headers, json=json, timeout=timeout)
 
 
 class AIError(RuntimeError):
@@ -236,6 +269,7 @@ def _run_agy_cli(
                 text=True,
                 bufsize=1,
             )
+            _lower_process_priority(getattr(proc, "pid", None))
         except FileNotFoundError as exc:
             raise AIError(
                 f"Binário '{config.binary}' não encontrado no PATH. Instale o `agy` ou troque o provider nas Configurações."
@@ -368,6 +402,7 @@ def _run_codex_cli(
                 text=True,
                 bufsize=1,
             )
+            _lower_process_priority(getattr(proc, "pid", None))
         except FileNotFoundError as exc:
             raise AIError(
                 f"Binário '{config.binary}' não encontrado no PATH. Instale o OpenAI Codex CLI (`codex`) ou troque o provider nas Configurações."
@@ -483,6 +518,7 @@ def _run_claude_cli(
             stderr=subprocess.PIPE,
             text=True,
         )
+        _lower_process_priority(getattr(proc, "pid", None))
     except FileNotFoundError as exc:
         raise AIError(
             f"Binário '{config.binary}' não encontrado no PATH. Instale o Claude Code CLI (`claude`) ou troque o provider nas Configurações."
@@ -539,7 +575,7 @@ def _run_gemini_api(
 
     _notify(on_progress, f"Consultando Google Gemini API ({model})...", 40)
     try:
-        resp = httpx.post(
+        resp = _http_post(
             url,
             headers={
                 "x-goog-api-key": config.api_key,
@@ -608,7 +644,7 @@ def _run_openai_api(
 
     _notify(on_progress, f"Consultando OpenAI API ({model})...", 40)
     try:
-        resp = httpx.post(
+        resp = _http_post(
             url,
             headers=headers,
             json=payload,
@@ -670,7 +706,7 @@ def _run_anthropic_api(
 
     _notify(on_progress, f"Consultando Anthropic API ({model})...", 40)
     try:
-        resp = httpx.post(
+        resp = _http_post(
             url,
             headers={
                 "x-api-key": config.api_key,

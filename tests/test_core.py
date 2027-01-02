@@ -1123,3 +1123,64 @@ def test_sqlite_indexing_application_tracking_and_excel_csv_export(tmp_path: Pat
     )
     assert r_reset.status_code == 200
     assert r_reset.json()["run"]["applied_at"] is None
+
+
+def test_performance_caches_sqlite_sync_and_worker_config(tmp_path: Path, monkeypatch) -> None:
+    import json
+    from src.config import load_effort_preferences, save_effort_preferences
+    from src.storage import get_run_summary
+
+    # 1. JOB_MAX_WORKERS respeita clamp (1..4) e fallback
+    monkeypatch.setenv("JOB_MAX_WORKERS", "1")
+    assert get_settings().job_max_workers == 1
+    monkeypatch.setenv("JOB_MAX_WORKERS", "99")
+    assert get_settings().job_max_workers == 4
+    monkeypatch.setenv("JOB_MAX_WORKERS", "invalido")
+    assert get_settings().job_max_workers == 2
+
+    # 2. Cache de preferences.json invalida automaticamente ao alterar ou salvar
+    cfg = replace(
+        get_settings(),
+        outputs_dir=tmp_path / "outputs",
+        preferences_path=tmp_path / "preferences.json",
+    )
+    save_effort_preferences("low", "medium", cfg, ai_provider="agy")
+    p1 = load_effort_preferences(cfg)
+    p2 = load_effort_preferences(cfg)
+    assert p1 is p2  # veio do cache em memória
+
+    save_effort_preferences("high", "low", cfg, ai_provider="codex")
+    p3 = load_effort_preferences(cfg)
+    assert p3.score_effort == "high"
+    assert p3.ai_provider == "codex"
+
+    # 3. set_run_status atualiza SQLite diretamente (preservando fallback Analisando... -> Pendente)
+    run_id = create_pending_run(LONG_VAGA_A, cfg, empresa="")
+    s_queued = get_run_summary(run_id, cfg)
+    assert s_queued is not None
+    assert s_queued.empresa == "Analisando..."
+
+    set_run_status(run_id, "analyzing", cfg, progress_percent=60, progress_message="Meio caminho")
+    s_mid = get_run_summary(run_id, cfg)
+    assert s_mid is not None
+    assert s_mid.progress_percent == 60
+    assert s_mid.progress_message == "Meio caminho"
+    assert s_mid.empresa == "Analisando..."
+
+    set_run_status(run_id, "error", cfg, progress_percent=0, error_message="Falhou")
+    s_err = get_run_summary(run_id, cfg)
+    assert s_err is not None
+    assert s_err.status == "error"
+    assert s_err.empresa == "Pendente"
+
+    # 4. Backfill detecta pasta criada externamente em outputs/ mesmo após cache de sync aquecido
+    assert len(list_runs(cfg)) == 1
+    manual_folder = cfg.outputs_dir / "2027-01-01_120000-manual-vaga"
+    manual_folder.mkdir(parents=True)
+    (manual_folder / "vaga.txt").write_text(LONG_VAGA_B, encoding="utf-8")
+    (manual_folder / "meta.json").write_text(
+        json.dumps({"run_id": manual_folder.name, "status": "ready", "label": "Manual Dev"}),
+        encoding="utf-8",
+    )
+    after_manual = list_runs(cfg)
+    assert {r.run_id for r in after_manual} == {run_id, manual_folder.name}

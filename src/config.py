@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -174,6 +175,11 @@ class Settings:
     openai_base_url: str = DEFAULT_OPENAI_BASE_URL
     anthropic_api_key: str = ""
     anthropic_api_model: str = "claude-sonnet-4-5"
+    job_max_workers: int = 2
+
+
+_prefs_cache_lock = threading.Lock()
+_prefs_cache: dict[Path, tuple[tuple[int, int, str, str, str], EffortPreferences]] = {}
 
 
 def _normalize_effort(value: str, fallback: str) -> str:
@@ -236,7 +242,7 @@ def resolve_model_for_effort(base_model: str, effort: str) -> str:
 
 
 def load_effort_preferences(settings: Settings) -> EffortPreferences:
-    """Lê preferências salvas em preferences.json, caindo nos padrões do .env."""
+    """Lê preferências salvas em preferences.json (com cache por mtime/tamanho), caindo nos padrões do .env."""
     default_score = _normalize_effort(settings.agy_score_effort, "low")
     default_tailor = _normalize_effort(settings.agy_tailor_effort, "medium")
     default_provider = _normalize_provider(settings.ai_provider, "agy")
@@ -249,12 +255,24 @@ def load_effort_preferences(settings: Settings) -> EffortPreferences:
         ai_provider=default_provider,
     )
 
-    if not settings.preferences_path.exists():
+    pref_path = settings.preferences_path
+    try:
+        st = pref_path.stat()
+    except OSError:
+        with _prefs_cache_lock:
+            _prefs_cache.pop(pref_path.resolve(), None)
         return defaults
 
+    resolved_path = pref_path.resolve()
+    cache_key = (st.st_mtime_ns, st.st_size, default_score, default_tailor, default_provider)
+    with _prefs_cache_lock:
+        cached = _prefs_cache.get(resolved_path)
+        if cached is not None and cached[0] == cache_key:
+            return cached[1]
+
     try:
-        raw = json.loads(settings.preferences_path.read_text(encoding="utf-8"))
-        return EffortPreferences(
+        raw = json.loads(pref_path.read_text(encoding="utf-8"))
+        prefs = EffortPreferences(
             score_effort=_normalize_effort(raw.get("score_effort", ""), default_score),
             tailor_effort=_normalize_effort(raw.get("tailor_effort", ""), default_tailor),
             profile_dir=_normalize_dir_str(raw.get("profile_dir", "")),
@@ -274,21 +292,31 @@ def load_effort_preferences(settings: Settings) -> EffortPreferences:
     except Exception:
         return defaults
 
+    with _prefs_cache_lock:
+        _prefs_cache[resolved_path] = (cache_key, prefs)
+    return prefs
 
-def resolve_profile_dir(settings: Settings) -> Path:
+
+def resolve_profile_dir(
+    settings: Settings,
+    prefs: EffortPreferences | None = None,
+) -> Path:
     """Retorna a pasta de perfil ativa (prioriza preferences.json e cai no .env)."""
-    prefs = load_effort_preferences(settings)
-    if prefs.profile_dir:
-        return Path(prefs.profile_dir).expanduser()
+    active_prefs = prefs if prefs is not None else load_effort_preferences(settings)
+    if active_prefs.profile_dir:
+        return Path(active_prefs.profile_dir).expanduser()
     return settings.profile_dir
 
 
-def resolve_pdf_output_dir(settings: Settings) -> Path | None:
+def resolve_pdf_output_dir(
+    settings: Settings,
+    prefs: EffortPreferences | None = None,
+) -> Path | None:
     """Retorna a pasta padrão configurada para salvar os PDFs, ou None se não configurada."""
-    prefs = load_effort_preferences(settings)
-    if not prefs.pdf_output_dir:
+    active_prefs = prefs if prefs is not None else load_effort_preferences(settings)
+    if not active_prefs.pdf_output_dir:
         return None
-    return Path(prefs.pdf_output_dir).expanduser()
+    return Path(active_prefs.pdf_output_dir).expanduser()
 
 
 def get_cli_availability(settings: Settings) -> dict[str, bool]:
@@ -351,14 +379,15 @@ def resolve_active_ai_config(
     *,
     effort: str = "medium",
     provider_override: str | None = None,
+    prefs: EffortPreferences | None = None,
 ) -> ResolvedAIConfig:
     """Monta a configuração efetiva (provider, modelo, binário/chave, base_url) para a execução."""
-    prefs = load_effort_preferences(settings)
-    provider = _normalize_provider(provider_override or prefs.ai_provider, "agy")
+    active_prefs = prefs if prefs is not None else load_effort_preferences(settings)
+    provider = _normalize_provider(provider_override or active_prefs.ai_provider, "agy")
     meta = PROVIDER_CATALOG[provider]
     norm_effort = _normalize_effort(effort, "medium")
 
-    base_model = resolve_provider_model(provider, settings, prefs)
+    base_model = resolve_provider_model(provider, settings, active_prefs)
     if provider == "agy":
         effective_model = resolve_model_for_effort(base_model, norm_effort)
         binary = settings.agy_bin
@@ -372,9 +401,9 @@ def resolve_active_ai_config(
         effective_model = base_model
         binary = ""
 
-    api_key, _ = resolve_api_key(provider, settings, prefs)
+    api_key, _ = resolve_api_key(provider, settings, active_prefs)
     base_url = (
-        prefs.openai_base_url or settings.openai_base_url or DEFAULT_OPENAI_BASE_URL
+        active_prefs.openai_base_url or settings.openai_base_url or DEFAULT_OPENAI_BASE_URL
         if provider == "openai_api"
         else ""
     )
@@ -534,6 +563,8 @@ def save_effort_preferences(
         except OSError:
             pass
     os.replace(tmp_path, settings.preferences_path)
+    with _prefs_cache_lock:
+        _prefs_cache.pop(settings.preferences_path.resolve(), None)
     return prefs
 
 
@@ -564,6 +595,15 @@ def _load_contact_from_env() -> ContactInfo:
         localizacao_pt=loc_pt,
         localizacao_en=loc_en,
     )
+
+
+def _parse_job_max_workers() -> int:
+    raw = os.getenv("JOB_MAX_WORKERS", "2").strip()
+    try:
+        val = int(raw)
+    except ValueError:
+        return 2
+    return max(1, min(4, val))
 
 
 def get_settings() -> Settings:
@@ -599,4 +639,5 @@ def get_settings() -> Settings:
         anthropic_api_model=(
             os.getenv("ANTHROPIC_API_MODEL", "claude-sonnet-4-5").strip() or "claude-sonnet-4-5"
         ),
+        job_max_workers=_parse_job_max_workers(),
     )

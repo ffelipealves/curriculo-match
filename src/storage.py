@@ -16,12 +16,15 @@ from src.config import Settings
 from src.db import (
     ApplicationStatus,
     VALID_APPLICATION_STATUSES,
+    db_path_for,
     delete_run_row,
     ensure_db,
     format_now_br,
     get_indexed_run_ids,
+    get_run_row,
     normalize_application_status,
     query_run_rows,
+    update_run_status_row,
     upsert_run_row,
 )
 from src.events import event_hub
@@ -32,6 +35,8 @@ BUSY_STATUSES: frozenset[str] = frozenset({"queued", "analyzing", "generating"})
 
 _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 _create_lock = threading.Lock()
+_sync_state_lock = threading.Lock()
+_synced_dir_state: dict[Path, tuple[int, int, tuple[int, int] | None]] = {}
 
 
 @dataclass(frozen=True)
@@ -204,10 +209,45 @@ def _sync_folder_to_db(folder: Path, settings: Settings) -> None:
         upsert_run_row(settings.outputs_dir, row)
 
 
-def sync_runs_db(settings: Settings) -> None:
-    """Garante sincronia entre pastas em outputs/ e o índice SQLite (backfill automático)."""
+def _dir_sync_fingerprint(outputs_dir: Path) -> tuple[int, int, tuple[int, int] | None] | None:
+    try:
+        dir_st = outputs_dir.stat()
+    except OSError:
+        return None
+    db_file = db_path_for(outputs_dir)
+    try:
+        db_st = db_file.stat()
+        db_ident: tuple[int, int] | None = (db_st.st_dev, db_st.st_ino)
+    except OSError:
+        db_ident = None
+    return (dir_st.st_mtime_ns, dir_st.st_nlink, db_ident)
+
+
+def _refresh_sync_cache_if_present(outputs_dir: Path) -> None:
+    resolved = outputs_dir.resolve()
+    with _sync_state_lock:
+        if resolved not in _synced_dir_state:
+            return
+        fp = _dir_sync_fingerprint(outputs_dir)
+        if fp is None:
+            _synced_dir_state.pop(resolved, None)
+        else:
+            _synced_dir_state[resolved] = fp
+
+
+def sync_runs_db(settings: Settings, *, force: bool = False) -> None:
+    """Garante sincronia entre pastas em outputs/ e o índice SQLite (skip quando o diretório não mudou)."""
     if not settings.outputs_dir.exists():
         return
+
+    resolved = settings.outputs_dir.resolve()
+    if not force:
+        current_fp = _dir_sync_fingerprint(settings.outputs_dir)
+        if current_fp is not None and current_fp[2] is not None:
+            with _sync_state_lock:
+                if _synced_dir_state.get(resolved) == current_fp:
+                    return
+
     ensure_db(settings.outputs_dir)
     disk_folders = {
         p.name: p
@@ -220,6 +260,11 @@ def sync_runs_db(settings: Settings) -> None:
         _sync_folder_to_db(disk_folders[missing_id], settings)
     for stale_id in indexed_ids - disk_folders.keys():
         delete_run_row(settings.outputs_dir, stale_id)
+
+    final_fp = _dir_sync_fingerprint(settings.outputs_dir)
+    if final_fp is not None:
+        with _sync_state_lock:
+            _synced_dir_state[resolved] = final_fp
 
 
 def create_pending_run(
@@ -271,6 +316,7 @@ def create_pending_run(
         },
     )
     _sync_folder_to_db(folder, settings)
+    _refresh_sync_cache_if_present(settings.outputs_dir)
     event_hub.publish()
     return run_id
 
@@ -316,6 +362,7 @@ def create_run(vaga_texto: str, analise: AnaliseVaga, settings: Settings) -> str
         },
     )
     _sync_folder_to_db(folder, settings)
+    _refresh_sync_cache_if_present(settings.outputs_dir)
     event_hub.publish()
     return run_id
 
@@ -330,7 +377,7 @@ def set_run_status(
     error_message: str | None = None,
     reset_timer: bool = False,
 ) -> None:
-    """Atualiza status, barra de progresso e mensagem no meta.json."""
+    """Atualiza status, barra de progresso e mensagem no meta.json e diretamente no SQLite."""
     folder = _resolve_run_dir(run_id, settings)
     if not folder.exists():
         return
@@ -350,7 +397,21 @@ def set_run_status(
     elif status in ("queued", "analyzing", "generating", "ready"):
         meta["error_message"] = None
     _write_meta(folder, meta)
-    _sync_folder_to_db(folder, settings)
+
+    fallback_empresa = "Analisando..." if status in BUSY_STATUSES else "Pendente"
+    updated_in_db = update_run_status_row(
+        settings.outputs_dir,
+        run_id,
+        status=status,
+        updated_at=str(meta["updated_at"]),
+        progress_percent=int(meta.get("progress_percent", 100 if status == "ready" else 0)),
+        progress_message=str(meta.get("progress_message", "")),
+        started_at=meta.get("started_at"),
+        error_message=meta.get("error_message"),
+        fallback_empresa=fallback_empresa,
+    )
+    if not updated_in_db:
+        _sync_folder_to_db(folder, settings)
     event_hub.publish()
 
 
@@ -572,6 +633,47 @@ def load_run(run_id: str, settings: Settings) -> RunRecord:
     )
 
 
+def _row_to_summary(r: dict) -> RunSummary:
+    return RunSummary(
+        run_id=str(r["run_id"]),
+        created_at=str(r["created_at"] or ""),
+        updated_at=str(r["updated_at"] or ""),
+        status=r["status"],
+        progress_percent=int(r["progress_percent"] or 0),
+        progress_message=str(r["progress_message"] or ""),
+        started_at=r["started_at"],
+        error_message=r["error_message"],
+        empresa=str(r["empresa"] or ""),
+        cargo=str(r["cargo"] or ""),
+        idioma_vaga=str(r["idioma_vaga"] or ""),
+        nota_geral=r["nota_geral"],
+        veredito=r["veredito"],
+        has_analysis=bool(r["has_analysis"]),
+        has_resume=bool(r["has_resume"]),
+        pdf_pages=r["pdf_pages"],
+        application_status=normalize_application_status(r.get("application_status")),
+        applied_at=r.get("applied_at"),
+        application_updated_at=r.get("application_updated_at"),
+        application_url=str(r.get("application_url") or ""),
+        application_notes=str(r.get("application_notes") or ""),
+    )
+
+
+def get_run_summary(run_id: str, settings: Settings) -> RunSummary | None:
+    """Retorna o RunSummary de uma única vaga direto do índice SQLite sem listar todas."""
+    try:
+        folder = _resolve_run_dir(run_id, settings)
+    except ValueError:
+        return None
+    if not settings.outputs_dir.exists():
+        return None
+    row = get_run_row(settings.outputs_dir, run_id)
+    if row is None and folder.is_dir() and (folder / "vaga.txt").exists():
+        _sync_folder_to_db(folder, settings)
+        row = get_run_row(settings.outputs_dir, run_id)
+    return _row_to_summary(row) if row is not None else None
+
+
 def list_runs(
     settings: Settings,
     *,
@@ -590,33 +692,7 @@ def list_runs(
         query=query,
         min_score=min_score,
     )
-
-    return [
-        RunSummary(
-            run_id=str(r["run_id"]),
-            created_at=str(r["created_at"] or ""),
-            updated_at=str(r["updated_at"] or ""),
-            status=r["status"],
-            progress_percent=int(r["progress_percent"] or 0),
-            progress_message=str(r["progress_message"] or ""),
-            started_at=r["started_at"],
-            error_message=r["error_message"],
-            empresa=str(r["empresa"] or ""),
-            cargo=str(r["cargo"] or ""),
-            idioma_vaga=str(r["idioma_vaga"] or ""),
-            nota_geral=r["nota_geral"],
-            veredito=r["veredito"],
-            has_analysis=bool(r["has_analysis"]),
-            has_resume=bool(r["has_resume"]),
-            pdf_pages=r["pdf_pages"],
-            application_status=normalize_application_status(r.get("application_status")),
-            applied_at=r.get("applied_at"),
-            application_updated_at=r.get("application_updated_at"),
-            application_url=str(r.get("application_url") or ""),
-            application_notes=str(r.get("application_notes") or ""),
-        )
-        for r in rows
-    ]
+    return [_row_to_summary(r) for r in rows]
 
 
 def delete_run(run_id: str, settings: Settings) -> None:
@@ -624,4 +700,5 @@ def delete_run(run_id: str, settings: Settings) -> None:
     if folder.exists():
         shutil.rmtree(folder)
     delete_run_row(settings.outputs_dir, run_id)
+    _refresh_sync_cache_if_present(settings.outputs_dir)
     event_hub.publish()

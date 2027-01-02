@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -46,6 +47,10 @@ LABELS = {
 }
 
 _BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+_pdf_lock = threading.Lock()
+_env_lock = threading.Lock()
+_jinja_envs: dict[Path, Environment] = {}
+_chrome_bin_cache: str | None = None
 
 
 def _md_bold_filter(text: str) -> Markup:
@@ -55,10 +60,39 @@ def _md_bold_filter(text: str) -> Markup:
     return Markup(converted)
 
 
+def _get_jinja_env(templates_dir: Path) -> Environment:
+    """Reutiliza Environment do Jinja2 (com cache de templates compilados) por pasta."""
+    key = templates_dir.resolve()
+    with _env_lock:
+        env = _jinja_envs.get(key)
+        if env is None:
+            env = Environment(
+                loader=FileSystemLoader(str(key)),
+                autoescape=select_autoescape(["html"]),
+            )
+            env.filters["md_bold"] = _md_bold_filter
+            _jinja_envs[key] = env
+        return env
+
+
+def _lower_process_priority(pid: int | None, nice_value: int = 10) -> None:
+    """Reduz a prioridade de CPU do subprocesso no Unix para não competir com apps/jogos."""
+    if not pid or not hasattr(os, "setpriority"):
+        return
+    try:
+        os.setpriority(os.PRIO_PROCESS, pid, nice_value)
+    except (OSError, PermissionError):
+        pass
+
+
 def _find_chrome() -> str:
+    global _chrome_bin_cache
+    if _chrome_bin_cache and Path(_chrome_bin_cache).exists():
+        return _chrome_bin_cache
     for candidate in ("google-chrome", "chromium", "chromium-browser"):
         found = shutil.which(candidate)
         if found:
+            _chrome_bin_cache = found
             return found
     raise RuntimeError(
         "Google Chrome ou Chromium não encontrado no PATH para exportar o PDF."
@@ -72,11 +106,7 @@ def render_resume_html(
     compact: bool = False,
 ) -> str:
     """Renderiza templates/resume.html com os dados estruturados do currículo."""
-    env = Environment(
-        loader=FileSystemLoader(str(settings.templates_dir)),
-        autoescape=select_autoescape(["html"]),
-    )
-    env.filters["md_bold"] = _md_bold_filter
+    env = _get_jinja_env(settings.templates_dir)
     template = env.get_template("resume.html")
 
     return template.render(
@@ -88,20 +118,44 @@ def render_resume_html(
 
 
 def export_pdf(html_path: Path, pdf_path: Path) -> int:
-    """Exporta um arquivo HTML para PDF A4 usando Chrome headless e retorna nº de páginas."""
+    """Exporta um arquivo HTML para PDF A4 usando Chrome headless (serializado e baixa prioridade)."""
     chrome_bin = _find_chrome()
     cmd = [
         chrome_bin,
         "--headless=new",
         "--disable-gpu",
         "--no-sandbox",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-default-apps",
+        "--disable-sync",
+        "--disable-dev-shm-usage",
+        "--mute-audio",
         "--no-pdf-header-footer",
         f"--print-to-pdf={pdf_path.resolve()}",
         html_path.resolve().as_uri(),
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    # Serializa o Chrome headless para evitar dois browsers renderizando PDF em CPU ao mesmo tempo
+    with _pdf_lock:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        _lower_process_priority(proc.pid, nice_value=10)
+        try:
+            stdout_text, stderr_text = proc.communicate(timeout=60)
+        except subprocess.TimeoutExpired as exc:
+            proc.kill()
+            proc.communicate()
+            raise RuntimeError("Timeout ao exportar PDF com Chrome headless.") from exc
+
     if proc.returncode != 0 or not pdf_path.exists():
-        err = (proc.stderr or proc.stdout or "").strip()
+        err = (stderr_text or stdout_text or "").strip()
         raise RuntimeError(f"Erro ao exportar PDF com Chrome headless: {err[:400]}")
 
     reader = PdfReader(str(pdf_path))
@@ -155,10 +209,7 @@ def render_cover_letter_html(
     raw_blocks = [b.strip() for b in re.split(r"\n\s*\n", text) if b.strip()]
     paragraphs = [[ln.strip() for ln in block.splitlines() if ln.strip()] for block in raw_blocks]
 
-    env = Environment(
-        loader=FileSystemLoader(str(settings.templates_dir)),
-        autoescape=select_autoescape(["html"]),
-    )
+    env = _get_jinja_env(settings.templates_dir)
     template = env.get_template("cover_letter.html")
     resolved_subject = (
         subject if subject is not None else curriculo.cover_letter_assunto

@@ -26,12 +26,12 @@ Você pode alternar o motor de IA a qualquer momento pela engrenagem (**Configur
 cp .env.example .env   # preencha seus dados de contato e o caminho do currículo base
 uv sync
 npm install --prefix frontend && npm run build --prefix frontend
-uv run uvicorn src.web:app --reload
+uv run uvicorn src.web:app
 ```
 
 Depois abra **http://127.0.0.1:8000** no navegador.
 
-> **Modo desenvolvimento do frontend (hot reload):** rode o backend em um terminal (`uv run uvicorn src.web:app --reload`) e `npm run dev --prefix frontend` em outro (acessando `http://127.0.0.1:5173`, já configurado com proxy para `:8000`).
+> **Modo desenvolvimento (hot reload):** use `uv run uvicorn src.web:app --reload` no backend e `npm run dev --prefix frontend` em outro terminal (acessando `http://127.0.0.1:5173`, já configurado com proxy para `:8000`). No uso diário, rodar sem `--reload` economiza CPU/memória; você também pode definir `JOB_MAX_WORKERS=1` no `.env` para limitar a fila a 1 vaga por vez.
 
 ### Rodar os testes
 
